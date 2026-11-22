@@ -87,7 +87,12 @@ public final class TorTunnel extends VpnService {
                 if (exits.isEmpty()) throw new IOException("Ville sans sortie");
                 command.add("--ExitNodes"); command.add(exits);
             }
-            tor = new ProcessBuilder(command).redirectErrorStream(true).start();
+            File transports = new File(data,"pt_state");
+            if (!transports.isDirectory() && !transports.mkdir()) throw new IOException("Dossier des ponts indisponible");
+            ProcessBuilder process = new ProcessBuilder(command).redirectErrorStream(true).directory(data);
+            process.environment().put("HOME", data.toString());
+            process.environment().put("TMPDIR", getCacheDir().toString());
+            tor = process.start();
             int run = ++generation;
             Process child = tor;
             new Thread(() -> observe(child, run, config), "Kalan-Tor").start();
@@ -99,10 +104,16 @@ public final class TorTunnel extends VpnService {
     }
 
     private void observe(Process child, int run, File config) {
+        int transportFailures = 0;
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(child.getInputStream(), StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
                 record(line);
+                if (line.contains("Managed proxy at") && line.contains("terminated") && ++transportFailures == 4) {
+                    main.post(() -> {
+                        if (generation == run && !bridge) status("Pont indisponible · consulte les journaux Tor");
+                    });
+                }
                 Matcher match = PROGRESS.matcher(line);
                 if (match.find()) {
                     int p = Integer.parseInt(match.group(1));
