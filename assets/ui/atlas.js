@@ -1,0 +1,134 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const paths = {
+  map:'M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2z M9 3v15 M15 6v15',
+  pin:'M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0z M14.2 10a2.2 2.2 0 1 1-4.4 0 2.2 2.2 0 1 1 4.4 0',
+  cross:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0 M12 2v4 M12 18v4 M2 12h4 M18 12h4 M13 12a1 1 0 1 1-2 0 1 1 0 1 1 2 0',
+  layers:'M3 8l9-5 9 5-9 5z M3 12l9 5 9-5 M3 16l9 5 9-5',
+  external:'M13 4h7v7 M20 4L10 14 M10 6H5v14h14v-6',
+  play:'M7 4l13 8-13 8z', stop:'M6 6h12v12H6z',
+  sliders:'M3 7h8 M15 7h6 M3 17h4 M11 17h10 M11 4v6 M7 14v6',
+  shield:'M12 2l8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5z M8 12l3 3 5-6',
+  power:'M12 2v10 M7 5a8 8 0 1 0 10 0'
+};
+function icon(node,name) {
+  node.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>';
+}
+document.querySelectorAll('[data-icon]').forEach(n=>icon(n,n.dataset.icon));
+let state, map, tiles, marker, layerName, currentPage, follow = false;
+const labels={plan:'Plan',night:'Nuit',aerial:'Aérien IGN'};
+function init(s) {
+  map=L.map('map',{zoomControl:false,attributionControl:false,minZoom:2,maxZoom:19,worldCopyJump:true}).setView([s.lat,s.lon],s.zoom);
+  marker=L.marker([s.lat,s.lon],{keyboard:false,icon:L.divIcon({className:'pin',html:'<span class="pinbody"></span>',iconSize:[34,34],iconAnchor:[17,33]})}).addTo(map);
+  map.on('click',e=>{const p=e.latlng.wrap(); Kalan.point(p.lat,p.lng);});
+  map.on('dragstart',()=>{follow=false;});
+  map.on('zoomend',()=>Kalan.zoom(map.getZoom()));
+  if(window.ResizeObserver) new ResizeObserver(()=>map.invalidateSize({pan:false})).observe($('map'));
+}
+function drawLayer(style) {
+  document.querySelector('.mapstage').classList.toggle('night',style==='night');
+  $('styleLabel').textContent=labels[style];
+  const aerial=style==='aerial', name=aerial?'aerial':'plan';
+  $('credit').textContent=aerial?'© IGN · BD ORTHO':'© OpenStreetMap';
+  if(name===layerName)return;
+  if(tiles)map.removeLayer(tiles);
+  layerName=name;
+  $('tileError').hidden=true;
+  const layer=L.tileLayer('/tiles/'+name+'/{z}/{x}/{y}',{maxZoom:19,minZoom:2,keepBuffer:1,updateWhenIdle:true});
+  let failed=false;
+  layer.on('loading',()=>{failed=false;});
+  layer.on('tileerror',()=>{failed=true;});
+  layer.on('load',()=>{if(layer===tiles)$('tileError').hidden=!failed;});
+  tiles=layer;
+  layer.addTo(map);
+}
+function page(name, notify=true) {
+  if(currentPage===name)return;
+  releaseStick(); currentPage=name;
+  $('atlas').hidden=name!=='atlas'; $('vpn').hidden=name!=='vpn';
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('selected',b.dataset.page===name));
+  if(name==='atlas' && map)requestAnimationFrame(()=>map.invalidateSize());
+  if(notify)Kalan.page(name);
+}
+window.updateKalan=function(s){
+  const old=state;
+  state=s;
+  if(!map)init(s);
+  page(s.tab,false);
+  drawLayer(s.style);
+  if(old && old.route!==s.route){$('tileError').hidden=true;tiles.redraw();}
+  marker.setLatLng([s.lat,s.lon]);
+  if(follow && (!old||old.lat!==s.lat||old.lon!==s.lon)) {
+    const p=map.latLngToContainerPoint(marker.getLatLng());
+    if(!map.getSize().contains(p) || p.x<50 || p.y<45 || p.x>map.getSize().x-50 || p.y>map.getSize().y-45)map.panTo(marker.getLatLng(),{animate:false});
+  }
+  $('coords').textContent=s.lat.toFixed(5)+'°, '+s.lon.toFixed(5)+'°';
+  $('gpsStatus').textContent=s.gps?'Simulation active':s.position==='Position réelle'?'Point sélectionné':s.position;
+  $('gps').classList.toggle('active',s.gps);
+  $('gps').querySelector('span').textContent=s.gps?'Arrêter la simulation':'Simuler cette position';
+  if(!old||old.gps!==s.gps)icon($('gps').querySelector('b'),s.gps?'stop':'play');
+  $('quickVpn').classList.toggle('on',s.route>0);
+  $('quickVpn').querySelector('span').textContent=s.route>0?'Tor connecté':s.vpn?'VPN actif':'Tor déconnecté';
+  $('vpnStatus').textContent=s.network;
+  $('connect').querySelector('span').textContent=s.vpn?'Arrêter le VPN':'Connecter Tor';
+  $('overlay').querySelector('strong').textContent=s.floating?'Désactiver':'Activer';
+  document.querySelectorAll('[data-style]').forEach(b=>b.classList.toggle('chosen',b.dataset.style===s.style));
+  document.querySelectorAll('[data-speed]').forEach(b=>b.classList.toggle('chosen',Number(b.dataset.speed)===s.speed));
+};
+function openPanel(id,title) {
+  releaseStick();
+  for(const p of ['stylePanel','manualPanel','optionPanel'])$(p).hidden=p!==id;
+  $('sheetTitle').textContent=title;
+  $('sheet').showModal();
+}
+function manual(){
+  $('invalid').hidden=true; $('lat').value=state.lat.toFixed(6); $('lon').value=state.lon.toFixed(6);
+  openPanel('manualPanel','Coordonnées');
+}
+$('manual').onclick=manual; $('coords').onclick=manual;
+$('manualPanel').onsubmit=e=>{
+  e.preventDefault();
+  function decimal(input){const v=input.value.trim().replace(',','.');return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(v)?Number(v):NaN;}
+  const a=decimal($('lat')),b=decimal($('lon'));
+  if(!Number.isFinite(a)||!Number.isFinite(b)||Math.abs(a)>90||Math.abs(b)>180){$('invalid').hidden=false;return;}
+  follow=true; Kalan.point(a,b); map.panTo([a,b],{animate:false}); $('sheet').close();
+};
+$('styles').onclick=()=>openPanel('stylePanel','Style de carte');
+$('options').onclick=()=>openPanel('optionPanel','Localisation');
+$('close').onclick=()=>$('sheet').close();
+$('sheet').onclick=e=>{if(e.target===$('sheet')&&e.clientY<$('sheet').getBoundingClientRect().top)$('sheet').close();};
+document.querySelectorAll('[data-style]').forEach(b=>b.onclick=()=>{Kalan.style(b.dataset.style);$('sheet').close();});
+document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>Kalan.speed(Number(b.dataset.speed)));
+document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>page(b.dataset.page));
+$('gps').onclick=()=>Kalan.action('gps'); $('connect').onclick=()=>Kalan.action('vpn');
+$('overlay').onclick=()=>Kalan.action('floating'); $('developer').onclick=()=>Kalan.action('developer');
+$('google').onclick=()=>Kalan.action('google'); $('credit').onclick=()=>Kalan.action(layerName==='aerial'?'ign':'osm');
+$('plus').onclick=()=>map.zoomIn(); $('minus').onclick=()=>map.zoomOut();
+$('center').onclick=()=>{follow=true;map.panTo(marker.getLatLng());};
+$('tileError').onclick=()=>{if(state.route!==0){$('tileError').hidden=true;tiles.redraw();}};
+const stick=$('stick'), knob=stick.querySelector('.knob');
+let pointer=null, timer=0, dx=0, dy=0, last=0;
+function vector(e){
+  const r=stick.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/30,y=(e.clientY-r.top-r.height/2)/30;
+  const magnitude=Math.max(1,Math.hypot(x,y)); dx=x/magnitude; dy=y/magnitude;
+  knob.style.transform='translate('+22*dx+'px,'+22*dy+'px)';
+}
+function step(){const now=performance.now();if(dx||dy)Kalan.move(dx,-dy,(now-last)/1000);last=now;}
+function releaseStick(){
+  if(timer){clearInterval(timer);timer=0;Kalan.save();}
+  pointer=null; dx=dy=0; knob.style.transform='';
+}
+window.releaseStick=releaseStick;
+stick.onpointerdown=e=>{
+  if(pointer!==null)return;
+  e.preventDefault(); follow=true;pointer=e.pointerId;stick.setPointerCapture(pointer);vector(e);last=performance.now();timer=setInterval(step,90);
+};
+stick.onpointermove=e=>{if(e.pointerId===pointer)vector(e);};
+stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{if(e.pointerId===pointer)releaseStick();};
+stick.onkeydown=e=>{
+  const v={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];
+  if(v){e.preventDefault();follow=true;Kalan.move(v[0],v[1],.25);}
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseStick();});
+window.kalanBack=()=>{if($('sheet').open){$('sheet').close();return true;}if(currentPage==='vpn'){page('atlas');return true;}return false;};
+Kalan.ready();

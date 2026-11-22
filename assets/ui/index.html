@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; frame-src 'none'">
+<title>Kalan</title><link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="atlas.css"></head>
+<body><header><div class="brand"><span class="brandmark">K</span>Kalan</div><button id="quickVpn" class="chip" data-page="vpn"><i></i><span>Tor déconnecté</span></button></header>
+<main id="atlas"><section class="mapstage" aria-label="Carte interactive">
+<div id="map"></div><div class="maptop"><button id="styles" class="float"><b data-icon="layers"></b><span id="styleLabel">Plan</span><span>⌄</span></button>
+<button class="float square" id="manual" aria-label="Saisir des coordonnées"><b data-icon="cross"></b></button></div>
+<button id="tileError" hidden>Carte indisponible · Réessayer</button>
+<div id="stick" role="group" tabindex="0" aria-label="Joystick. Glisser pour déplacer la position ou utiliser les flèches du clavier"><span class="north">▴</span><span class="west">◂</span><span class="east">▸</span><span class="south">▾</span><span class="knob"></span></div>
+<div class="maptools"><button id="plus" aria-label="Zoom avant">+</button><button id="minus" aria-label="Zoom arrière">−</button><button id="center" aria-label="Recentrer sur le repère"><b data-icon="cross"></b></button></div>
+<button id="credit">© OpenStreetMap</button></section>
+<section class="position"><div class="sectionhead"><h1>Position</h1><button class="iconbtn" id="options" aria-label="Options de localisation"><b data-icon="sliders"></b></button></div>
+<div class="coords"><span class="pinbadge"><b data-icon="pin"></b></span><div><small id="gpsStatus">Point sélectionné</small><button id="coords" aria-label="Modifier les coordonnées">…</button></div><button id="google" class="linkbtn" aria-label="Ouvrir le point dans Google Maps"><b data-icon="external"></b>Maps</button></div>
+<button class="primary" id="gps"><b data-icon="play"></b><span>Simuler cette position</span></button></section></main>
+<main id="vpn" hidden><div class="vpnwrap"><h1>VPN Tor</h1><div class="vpncard"><div class="radar" aria-hidden="true"><div class="core"><b data-icon="shield"></b></div><i></i><i></i></div>
+<h2 id="vpnStatus">Déconnecté</h2><p>Connexion au réseau Tor</p><button id="connect" class="primary"><b data-icon="power"></b><span>Connecter Tor</span></button></div>
+<div class="details"><h3>Trafic du VPN</h3><div><span>Connexions TCP</span><strong>Via Tor</strong></div><div><span>Résolution DNS</span><strong>Via Tor</strong></div><div><span>Autre trafic UDP</span><strong>Bloqué</strong></div></div></div></main>
+<nav><button data-page="atlas" class="selected"><b data-icon="map"></b>Carte</button><button data-page="vpn"><b data-icon="shield"></b>VPN Tor</button></nav>
+<dialog id="sheet"><div class="sheethead"><h2 id="sheetTitle"></h2><button class="iconbtn" id="close" aria-label="Fermer">×</button></div>
+<div id="stylePanel" hidden><div class="styles"><button data-style="plan"><i class="swatch plan"></i>Plan</button><button data-style="night"><i class="swatch night"></i>Nuit</button><button data-style="aerial"><i class="swatch aerial"></i>Aérien IGN</button></div><p>La vue aérienne IGN couvre la France.</p></div>
+<form id="manualPanel" hidden><label>Latitude<input id="lat" inputmode="text" required></label><label>Longitude<input id="lon" inputmode="text" required></label><p id="invalid" role="alert" hidden>Latitude de −90 à 90 et longitude de −180 à 180.</p><button class="primary">Placer le repère</button></form>
+<div id="optionPanel" hidden><h3>Vitesse du joystick</h3><div class="speeds"><button data-speed="2">Marche</button><button data-speed="6">Course</button><button data-speed="20">Véhicule</button></div>
+<button class="rowbtn" id="overlay"><b data-icon="cross"></b><span>Joystick flottant</span><strong>Activer</strong></button>
+<button class="rowbtn" id="developer"><b data-icon="sliders"></b><span>Options de développement</span>↗</button><p>Pour simuler la position, sélectionne Kalan comme application de position fictive dans Android.</p></div>
+</dialog><script src="leaflet.js"></script><script src="atlas.js"></script></body></html>
