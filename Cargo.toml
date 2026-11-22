@@ -1,0 +1,11 @@
+[workspace]
+members = ["rust/core", "rust/android", "rust/desktop"]
+resolver = "2"
+
+[workspace.package]
+version = "3.0.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[profile.release]
+strip = "debuginfo"

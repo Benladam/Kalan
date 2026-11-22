@@ -5,8 +5,8 @@
 <body><header><div class="brand"><span class="brandmark">K</span>Kalan</div><button id="quickVpn" class="chip" data-page="vpn"><i></i><span>Tor déconnecté</span></button></header>
 <main id="atlas"><section class="mapstage" aria-label="Carte interactive">
 <div id="map"></div><div class="maptop"><button id="styles" class="float"><b data-icon="layers"></b><span id="styleLabel">Plan</span><span>⌄</span></button>
-<button class="float square" id="manual" aria-label="Saisir des coordonnées"><b data-icon="cross"></b></button></div>
-<button id="tileError" hidden>Carte indisponible · Réessayer</button>
+<button class="float" id="places">Rechercher</button><button class="float square" id="manual" aria-label="Saisir des coordonnées"><b data-icon="cross"></b></button></div>
+<output id="mapNotice" hidden></output><button id="tileError" hidden>Carte indisponible · Réessayer</button>
 <div id="stick" role="group" tabindex="0" aria-label="Joystick. Glisser pour déplacer la position ou utiliser les flèches du clavier"><span class="north">▴</span><span class="west">◂</span><span class="east">▸</span><span class="south">▾</span><span class="knob"></span></div>
 <div class="maptools"><button id="plus" aria-label="Zoom avant">+</button><button id="minus" aria-label="Zoom arrière">−</button><button id="center" aria-label="Recentrer sur le repère"><b data-icon="cross"></b></button></div>
 <button id="credit">© OpenStreetMap</button></section>
@@ -15,12 +15,25 @@
 <button class="primary" id="gps"><b data-icon="play"></b><span>Simuler cette position</span></button></section></main>
 <main id="vpn" hidden><div class="vpnwrap"><h1>VPN Tor</h1><div class="vpncard"><div class="radar" aria-hidden="true"><div class="core"><b data-icon="shield"></b></div><i></i><i></i></div>
 <h2 id="vpnStatus">Déconnecté</h2><p>Connexion au réseau Tor</p><button id="connect" class="primary"><b data-icon="power"></b><span>Connecter Tor</span></button></div>
-<div class="details"><h3>Trafic du VPN</h3><div><span>Connexions TCP</span><strong>Via Tor</strong></div><div><span>Résolution DNS</span><strong>Via Tor</strong></div><div><span>Autre trafic UDP</span><strong>Bloqué</strong></div></div></div></main>
+<div class="details"><h3>Connexion</h3><button class="rowbtn" id="vpnOptions">Configurer le VPN</button><button class="rowbtn" id="helpBtn">Aide et confidentialité</button></div><div class="details"><h3>Ville de sortie</h3><p id="exitInfo">La connexion cherche une sortie dans la ville du repère.</p><button class="rowbtn" id="chooseExit">Choisir une ville VPN…</button><button class="primary" id="browse" hidden>Ouvrir le navigateur Kalan</button></div><div class="details"><h3>Trafic du VPN</h3><div><span>Connexions TCP</span><strong>Via Tor</strong></div><div><span>Résolution DNS</span><strong>Via Tor</strong></div><div><span>Autre trafic UDP</span><strong>Bloqué</strong></div></div></div></main>
 <nav><button data-page="atlas" class="selected"><b data-icon="map"></b>Carte</button><button data-page="vpn"><b data-icon="shield"></b>VPN Tor</button></nav>
 <dialog id="sheet"><div class="sheethead"><h2 id="sheetTitle"></h2><button class="iconbtn" id="close" aria-label="Fermer">×</button></div>
-<div id="stylePanel" hidden><div class="styles"><button data-style="plan"><i class="swatch plan"></i>Plan</button><button data-style="night"><i class="swatch night"></i>Nuit</button><button data-style="aerial"><i class="swatch aerial"></i>Aérien IGN</button></div><p>La vue aérienne IGN couvre la France.</p></div>
+<div id="vpnPanel" hidden>
+<button class="rowbtn mobileOnly" id="appsBtn">Applications protégées</button>
+<label class="checkrow mobileOnly"><input type="checkbox" id="autoVPN">Connexion automatique au lancement</label>
+<label>Ponts Tor<select id="bridgeMode"><option value="direct">Connexion directe</option><option value="obfs4">obfs4 intégré</option><option value="snowflake">Snowflake intégré</option><option value="custom">Ponts personnels</option></select></label>
+<label id="customBox" hidden>Une ligne de pont par ligne<textarea id="customBridges" rows="3" maxlength="20000"></textarea></label>
+<button class="primary" id="applyBridge">Enregistrer la connexion</button>
+<button class="rowbtn mobileOnly" id="lockdown">Blocage sans VPN · réglages Android ↗</button>
+<button class="rowbtn mobileOnly" id="circuitsBtn">Circuits actifs</button>
+<button class="rowbtn mobileOnly" id="logsBtn">Journaux de Tor</button>
+<label class="checkrow mobileOnly"><input type="checkbox" id="verbose">Journaux détaillés à la prochaine connexion</label></div>
+<div id="appsPanel" hidden><label class="checkrow"><input id="allApps" type="checkbox">Protéger toutes les applications</label><input id="appSearch" type="search" placeholder="Rechercher une application"><label class="checkrow"><input id="systemApps" type="checkbox">Afficher les applications système</label><div id="appRows" class="scrollrows"></div><button class="primary" id="saveApps">Enregistrer les applications</button></div>
+<div id="infoPanel" hidden><p id="infoText"></p><button id="infoAction" class="rowbtn" hidden></button></div>
+<div id="placesPanel" hidden><label>Ville ou commune<input type="search" id="cityQuery" placeholder="Paris, Alès, Séoul…"></label><div id="cityResults" class="scrollrows"></div><button id="favorite" class="rowbtn">☆ Enregistrer le point en favori</button><div id="favorites" class="scrollrows"></div><button id="routeEdit" class="rowbtn">Dessiner un itinéraire</button><button id="routePlay" class="primary">Lire le trajet</button><button id="routeClear" class="rowbtn">Effacer le tracé</button></div>
+<form id="exitPanel" hidden><p id="exitTarget"></p><label>Rechercher une ville<input id="filterExit" type="search" autocomplete="off"></label><label>Villes de sortie<select id="exitList"></select></label><button class="primary">Connecter cette sortie</button><p id="catalogDate"></p></form><div id="stylePanel" hidden><div class="styles"><button data-style="plan"><i class="swatch plan"></i>Plan</button><button data-style="night"><i class="swatch night"></i>Nuit</button><button data-style="aerial"><i class="swatch aerial"></i>Aérien IGN</button></div><p>La vue aérienne IGN couvre la France.</p></div>
 <form id="manualPanel" hidden><label>Latitude<input id="lat" inputmode="text" required></label><label>Longitude<input id="lon" inputmode="text" required></label><p id="invalid" role="alert" hidden>Latitude de −90 à 90 et longitude de −180 à 180.</p><button class="primary">Placer le repère</button></form>
-<div id="optionPanel" hidden><h3>Vitesse du joystick</h3><div class="speeds"><button data-speed="2">Marche</button><button data-speed="6">Course</button><button data-speed="20">Véhicule</button></div>
+<div id="optionPanel" hidden><label class="mobileOnly">Sources simulées<select id="providerMode"><option value="both">GPS et réseau (par défaut)</option><option value="gps">GPS uniquement</option><option value="network">Réseau uniquement</option></select></label><h3>Vitesse du joystick</h3><div class="speeds"><button data-speed="2">Marche</button><button data-speed="6">Course</button><button data-speed="20">Véhicule</button></div>
 <button class="rowbtn" id="overlay"><b data-icon="cross"></b><span>Joystick flottant</span><strong>Activer</strong></button>
 <button class="rowbtn" id="developer"><b data-icon="sliders"></b><span>Options de développement</span>↗</button><p>Pour simuler la position, sélectionne Kalan comme application de position fictive dans Android.</p></div>
-</dialog><script src="leaflet.js"></script><script src="atlas.js"></script></body></html>
+</dialog><script src="leaflet.js"></script><script src="features.js"></script><script src="atlas.js"></script></body></html>

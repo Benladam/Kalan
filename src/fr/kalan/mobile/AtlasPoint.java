@@ -9,6 +9,8 @@ final class AtlasPoint {
     static int speed;
     static String style;
     static int zoom;
+    static float motionSpeed, bearing;
+    static long motionTime;
 
     static void load(Context context) {
         if (prefs != null) return;
@@ -27,12 +29,19 @@ final class AtlasPoint {
     }
 
     static void save() {
+        if (prefs == null) return;
         prefs.edit().putString("lat", Double.toString(lat)).putString("lon", Double.toString(lon))
             .putInt("speed", speed).putInt("zoom", zoom).putString("style", style).apply();
     }
 
     static void select(Context c, double latitude, double longitude) {
         if (!MockPosition.valid(latitude, longitude)) return;
+        MockPosition.cancelRoute();
+        motionSpeed = 0;
+        update(c, latitude, longitude);
+    }
+
+    private static void update(Context c, double latitude, double longitude) {
         lat = latitude;
         lon = longitude;
         MockPosition.publishNow();
@@ -42,9 +51,13 @@ final class AtlasPoint {
     // North and east are normalized joystick displacement, dt is elapsed seconds.
     static void step(Context c, double east, double north, double dt) {
         if (!Double.isFinite(east) || !Double.isFinite(north) || !Double.isFinite(dt)) return;
-        double scale = speed * Math.min(0.3, Math.max(0, dt)) / Math.max(1, Math.hypot(east, north));
-        double newLat = Math.max(-85.0511, Math.min(85.0511, lat + north * scale / 111320));
-        double newLon = lon + east * scale / (111320 * Math.cos(Math.toRadians(newLat)));
-        select(c, newLat, ((newLon + 540) % 360) - 180);
+        double[] next = Core.walk(lat, lon, east, north, dt, speed);
+        if (next != null) {
+            MockPosition.cancelRoute();
+            motionSpeed = (float)(speed * Math.min(1, Math.hypot(east, north)));
+            if (motionSpeed > 0) bearing = (float)((Math.toDegrees(Math.atan2(east, north)) + 360) % 360);
+            motionTime = android.os.SystemClock.elapsedRealtime();
+            update(c, next[0], next[1]);
+        }
     }
 }

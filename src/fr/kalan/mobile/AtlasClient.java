@@ -13,7 +13,7 @@ final class AtlasClient extends WebViewClient {
     static final String ORIGIN = "https://appassets.androidplatform.net";
     private final Context context;
     private static final Pattern TILE = Pattern.compile("/tiles/(plan|aerial)/([0-9]{1,2})/([0-9]{1,6})/([0-9]{1,6})");
-    private static final Pattern ASSET = Pattern.compile("/ui/(index\\.html|atlas\\.(js|css)|leaflet\\.(js|css))");
+    private static final Pattern ASSET = Pattern.compile("/ui/(index\\.html|atlas\\.(js|css)|features\\.js|leaflet\\.(js|css))");
 
     AtlasClient(Context context) {
         this.context = context;

@@ -5,7 +5,6 @@ import android.content.Intent;
 import android.location.*;
 import android.os.*;
 import java.util.ArrayList;
-import java.util.Locale;
 
 public final class MockPosition extends Service {
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -13,6 +12,17 @@ public final class MockPosition extends Service {
     private LocationManager manager;
     private static MockPosition active;
     private FloatingStick floating;
+    private org.json.JSONArray route;
+    private int waypoint;
+    private long lastTick;
+    static boolean following(){return active != null && active.route != null;}
+    static void cancelRoute(){
+        if(active != null && active.route != null){
+            active.route=null;
+            AtlasPoint.motionSpeed=0;
+            AtlasPoint.save();
+        }
+    }
     private String finalStatus = "Position réelle";
 
     static boolean valid(double lat, double lon) {
@@ -22,11 +32,23 @@ public final class MockPosition extends Service {
     private final Runnable emit = new Runnable() {
         public void run() {
             try {
+                if(route!=null) advanceRoute();
                 sendFix();
-                handler.postDelayed(this, 1000);
-            } catch (RuntimeException ex) { fail(); }
+                handler.postDelayed(this, route==null?1000:250);
+            } catch (Exception ex) { fail(); }
         }
     };
+
+    private void advanceRoute() throws org.json.JSONException {
+        long now=SystemClock.elapsedRealtime();
+        org.json.JSONArray target=route.getJSONArray(waypoint);
+        double[] next=Core.advance(AtlasPoint.lat,AtlasPoint.lon,target.getDouble(0),target.getDouble(1),(now-lastTick)/1000.0,AtlasPoint.speed);
+        lastTick=now;
+        if(next==null)throw new IllegalArgumentException("Étape invalide");
+        AtlasPoint.lat=next[0];AtlasPoint.lon=next[1];AtlasPoint.motionSpeed=AtlasPoint.speed;AtlasPoint.motionTime=now;
+        if(next[2]==1 && ++waypoint==route.length()){route=null;AtlasPoint.motionSpeed=0;AtlasPoint.save();}
+        Session.refresh(this);
+    }
 
     private void sendFix() {
         for (String provider : owned) {
@@ -34,6 +56,9 @@ public final class MockPosition extends Service {
             fix.setLatitude(AtlasPoint.lat);
             fix.setLongitude(AtlasPoint.lon);
             fix.setAccuracy(5f);
+            float speed = SystemClock.elapsedRealtime() - AtlasPoint.motionTime < 400 ? AtlasPoint.motionSpeed : 0;
+            fix.setSpeed(speed);
+            if (speed > 0) fix.setBearing(AtlasPoint.bearing);
             fix.setTime(System.currentTimeMillis());
             fix.setElapsedRealtimeNanos(SystemClock.elapsedRealtimeNanos());
             manager.setTestProviderLocation(provider, fix);
@@ -72,12 +97,25 @@ public final class MockPosition extends Service {
         manager = getSystemService(LocationManager.class);
         try {
             if (owned.isEmpty()) {
+                String mode=VpnOptions.prefs(this).getString("providers","both");
                 for (String name : new String[]{"gps", "network", "fused"}) {
+                    if(!"both".equals(mode) && !name.equals(mode))continue;
                     if (!name.equals("gps") && !manager.getAllProviders().contains(name)) continue;
                     manager.addTestProvider(name, false, false, false, false, true, true, true, 1, 1);
                     owned.add(name);
                     manager.setTestProviderEnabled(name, true);
                 }
+                if(owned.isEmpty())throw new IllegalStateException("Fournisseur indisponible");
+            }
+            if(i.hasExtra("route")){
+                route=new org.json.JSONArray(i.getStringExtra("route"));
+                if(route.length()<2 || route.length()>500)throw new IllegalArgumentException("Tracé invalide");
+                for(int n=0;n<route.length();n++){
+                    org.json.JSONArray point=route.getJSONArray(n);
+                    if(!valid(point.getDouble(0),point.getDouble(1)))throw new IllegalArgumentException("Point invalide");
+                }
+                AtlasPoint.lat=route.getJSONArray(0).getDouble(0);AtlasPoint.lon=route.getJSONArray(0).getDouble(1);
+                waypoint=1;lastTick=SystemClock.elapsedRealtime();
             }
             handler.removeCallbacks(emit);
             sendFix();
@@ -86,7 +124,7 @@ public final class MockPosition extends Service {
             Session.gps = true;
             Session.position = "Simulation active";
             Session.refresh(this);
-        } catch (RuntimeException ex) { fail(); }
+        } catch (Exception ex) { fail(); }
         return START_NOT_STICKY;
     }
 

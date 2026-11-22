@@ -4,7 +4,9 @@ import hashlib
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
+import tarfile
 import urllib.request
 import zipfile
 
@@ -38,7 +40,19 @@ def main():
     parser.add_argument("--platform", type=Path, default=sdk / "platforms/android-35/android.jar")
     parser.add_argument("--tools", type=Path, default=sdk / "build-tools/35.0.0")
     parser.add_argument("--cache", type=Path, default=ROOT / "build/cache")
+    parser.add_argument("--ndk", type=Path, default=os.getenv("ANDROID_NDK_HOME"), help="Android NDK r27c or later")
     args = parser.parse_args()
+    if not args.ndk:
+        parser.error("Provide --ndk or ANDROID_NDK_HOME")
+    host = "windows-x86_64" if os.name == "nt" else ("darwin-x86_64" if sys.platform == "darwin" else "linux-x86_64")
+    llvm = args.ndk / "toolchains/llvm/prebuilt" / host / "bin"
+    rust_libs = {}
+    for abi, target in (("arm64-v8a", "aarch64-linux-android"), ("x86_64", "x86_64-linux-android")):
+        env = os.environ.copy()
+        env["CARGO_TARGET_" + target.upper().replace("-", "_") + "_LINKER"] = str(llvm.resolve() / (target + "29-clang" + (".cmd" if os.name == "nt" else "")))
+        env["CARGO_TARGET_DIR"] = str(ROOT / "target")
+        subprocess.run(["cargo", "build", "--locked", "--release", "-p", "kalan-android", "--target", target], cwd=ROOT, env=env, check=True)
+        rust_libs[abi] = ROOT / "target" / target / "release/libkalan_android.so"
     suffix = ".exe" if os.name == "nt" else ""
     tools = args.tools.resolve()
     platform = args.platform.resolve()
@@ -75,6 +89,15 @@ def main():
                 for entry in bundle.infolist():
                     archive.writestr(entry.filename, bundle.read(entry), compress_type=entry.compress_type)
             archive.write(dex / "classes.dex", "classes.dex")
+            for abi, native in rust_libs.items():
+                archive.write(native, f"lib/{abi}/libkalan_android.so")
+            for abi, arch, sha in (
+                ("arm64-v8a", "aarch64", "0091927b9fd72992a88021d55416b23a8380dc39a70c4b73a2cca9ee6a3dbcec"),
+                ("x86_64", "x86_64", "cdb1b567ffe8f93ed21b5a8ca3cc72571387e8cf16055ce76084bb81ddc56674"),
+            ):
+                url = f"https://dist.torproject.org/torbrowser/16.0.1/tor-expert-bundle-android-{arch}-16.0.1.tar.gz"
+                with tarfile.open(library(args.cache, f"tor-{arch}.tgz", url, sha)) as bundle:
+                    archive.writestr(f"lib/{abi}/liblyrebird.so", bundle.extractfile("tor/pluggable_transports/lyrebird").read())
             for name, url, digest, so in LIBRARIES:
                 with zipfile.ZipFile(library(args.cache, name, url, digest)) as aar:
                     for abi in ("arm64-v8a", "x86_64"):

@@ -1,21 +1,33 @@
 # Kalan
 
-Application Android gratuite pour utiliser Tor et simuler une position GPS à partir d’une carte. Les deux fonctions peuvent être activées et arrêtées indépendamment.
+Kalan associe une carte de simulation GPS et Tor. Le déplacement, les trajets, le catalogue des villes et le choix des relais sont partagés dans un noyau Rust. Android utilise les API natives de localisation et de VPN. Windows utilise WebView2 pour sa fenêtre de navigation.
 
-## Sur le téléphone
+## Android
 
-1. Dans **Carte**, toucher un lieu pour y placer le repère. Toucher les coordonnées pour les saisir au clavier. Le sélecteur en haut à gauche propose **Plan**, **Nuit** et **Aérien IGN**. Les vues Plan et Nuit utilisent OpenStreetMap. Les photographies aériennes IGN couvrent la France.
-2. Ouvrir les réglages à droite de **Position**, puis **Options de développement**. Sélectionner Kalan comme application de position fictive. Revenir à la carte et toucher **Simuler cette position**. Toucher la carte ou déplacer le joystick actualise la position en cours. Relâcher le joystick immobilise le repère. **Arrêter la simulation** rétablit les fournisseurs habituels.
-3. Dans les réglages de position, choisir **Marche**, **Course** ou **Véhicule**. Pendant une simulation, **Joystick flottant** permet de piloter le déplacement au-dessus d’une autre application après autorisation Android. Déplacer la petite poignée en haut pour le repositionner.
-4. **Maps** ouvre le point sélectionné dans Google Maps ou dans le navigateur. Le téléchargement des fonds de carte transmet la zone affichée au fournisseur. Le bouton Maps transmet les coordonnées choisies à Google. Les tuiles disponibles sont conservées en cache. [OpenStreetMap](https://www.openstreetmap.org/copyright) · [BD ORTHO de l’IGN](https://geoservices.ign.fr/bdortho) · [Liens Google Maps](https://developers.google.com/maps/documentation/urls/get-started)
-5. Ouvrir l’onglet **VPN Tor**, toucher **Connecter Tor** et accepter la demande Android. Attendre **Tor connecté**. Kalan utilise alors le proxy local Tor pour demander de nouvelles tuiles de carte.
+- Dans **Carte**, touche un point, saisis des coordonnées ou recherche une ville. Le plan et la vue Nuit utilisent OpenStreetMap. La vue aérienne IGN couvre la France. Le bouton **Maps** ouvre le point dans Google Maps.
+- Dans les réglages de **Position**, ouvre les options de développement et choisis Kalan comme application de position fictive. Lance la simulation. Le joystick déplace le repère à la vitesse choisie. Pendant la simulation, Android peut autoriser le joystick flottant.
+- **Rechercher** permet aussi d’enregistrer des favoris et de dessiner un trajet. Ajoute plusieurs étapes sur la carte et relance ce menu pour lire le trajet.
+- Dans **VPN Tor**, ouvre **Configurer le VPN** pour choisir les applications, activer la connexion au lancement, utiliser un pont ou consulter les journaux. Les changements de périmètre et de pont se font entre deux connexions. Le blocage sans VPN se règle dans Android. Le VPN transporte le TCP et la résolution DNS. Les autres connexions UDP sont bloquées pour les applications protégées.
 
-Le VPN transporte le TCP par Tor. Le moteur du tunnel traite les requêtes DNS ordinaires et transmet les noms à Tor. L’UDP général, notamment QUIC, ne passe pas. Android autorise un VPN actif par profil. Le choix des coordonnées et celui du relais de sortie Tor sont indépendants.
+## Windows
 
-## Construire l’APK
+1. Décompresse `Kalan-Windows-x64.zip` et lance `Kalan.exe` en gardant le dossier Tor à côté. Microsoft Edge WebView2 est requis.
+2. Active la position simulée dans **Carte** et connecte Tor dans **VPN Tor**.
+3. Saisis une URL HTTPS et ouvre **Navigateur Kalan**. Si le site demande ta position, utilise le dialogue d’autorisation. La simulation s’applique à cette fenêtre et l’arrêt de Tor la ferme.
 
-Installer Python 3.9 ou ultérieur, un JDK 17 ou ultérieur, la plateforme Android SDK 35 et les Build Tools 35.0.0. Définir `ANDROID_HOME` pour pointer vers le SDK puis lancer `python build.py` depuis ce répertoire. Le script télécharge les deux bibliothèques natives, vérifie leurs SHA-256, compile les sources Java et vérifie la signature du fichier `build/Kalan.apk`. Les options `--platform`, `--tools` et `--cache` permettent d’utiliser des emplacements explicites.
+## Ville de sortie Tor
 
-La compilation crée une clé de développement locale dans `~/.android/kalan-development.jks`. Conserver celle utilisée pour installer des mises à jour sur le même téléphone. L’APK cible les architectures arm64-v8a et x86_64 à partir d’Android 10.
+Kalan cherche une ville correspondant au repère GPS lors de la connexion. Si le catalogue propose des relais de cette ville, Kalan demande leurs empreintes à Tor. Sinon, choisis une ville disponible ou laisse Tor sélectionner les circuits. Déplacer le repère après la connexion conserve la sortie demandée jusqu’à la prochaine connexion.
 
-L’interface, le service VPN et le fournisseur de position sont dans `src/`. Le moteur Tor Android 0.4.9.17 provient de Guardian Project. Le tunnel Hev est distribué dans hevtunnel 1.0.1. Les licences tierces sont incluses dans `assets/licenses/` et dans l’APK. [Tor Android](https://github.com/guardianproject/tor-android) · [Hev SOCKS5 Tunnel](https://github.com/heiher/hev-socks5-tunnel) · [Paquet Android Hev](https://central.sonatype.com/artifact/com.zaneschepke/hevtunnel/1.0.1)
+Les villes du catalogue sont des estimations de géolocalisation IP. Un relais peut devenir indisponible. Kalan affiche séparément la ville demandée et celle observée sur une requête HTTPS de vérification. Les applications et les circuits peuvent utiliser des adresses de sortie différentes. [Tor Metrics](https://metrics.torproject.org/onionoo.html)
+
+## Construire
+
+- **Android** · Python 3.9+, JDK 17+, Android SDK 35 et Build Tools 35.0.0, NDK r27c et Rust. Lance `rustup target add aarch64-linux-android x86_64-linux-android`, renseigne `ANDROID_HOME` et `ANDROID_NDK_HOME`, puis lance `python build.py`. Le résultat se trouve dans `build/Kalan.apk`. Le script signe l’APK avec une clé locale conservée dans `~/.android/kalan-development.jks`.
+- **Windows x64** · Rust MSVC, Build Tools Visual Studio, Python 3.9+ et WebView2. Lance `python tools/build_windows.py`. Le ZIP se trouve dans `build/Kalan-Windows-x64.zip`.
+- **Tests** · `cargo test --locked -p kalan-core`.
+- **Catalogue** · installe le module Python `maxminddb`, puis lance `python tools/refresh_catalog.py` pour actualiser les données publiques.
+
+Les coordonnées, le dernier tracé et les favoris sont conservés localement. Les fonds de carte reçoivent la zone affichée et le bouton Maps transmet le point choisi à Google. La requête de vérification Tor est envoyée via le tunnel. Le catalogue utilise GeoNames et la base DB-IP City Lite. Les ponts publics intégrés proviennent du service Moat du projet Tor.
+
+Les références de fonctionnalités sont Tor VPN et LocationJoystick. Les licences des composants distribués sont regroupées dans `assets/licenses/`. [Tor VPN](https://support.torproject.org/tor-vpn/) · [LocationJoystick](https://github.com/shortcuts/locationjoystick) · [Tor Android](https://github.com/guardianproject/tor-android) · [OpenStreetMap](https://www.openstreetmap.org/copyright) · [IGN](https://geoservices.ign.fr/bdortho) · [DB-IP](https://db-ip.com/) · [GeoNames](https://www.geonames.org/)

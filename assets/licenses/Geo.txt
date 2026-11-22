@@ -1,0 +1,7 @@
+Municipalities and coordinates: GeoNames, https://www.geonames.org/ (cities1000).
+IP geolocation: IP Geolocation by DB-IP, https://db-ip.com/ (DB-IP City Lite).
+Both data sources are licensed under Creative Commons Attribution 4.0 International:
+https://creativecommons.org/licenses/by/4.0/
+Kalan filters settlements, rounds coordinates and joins public Tor exit addresses to city estimates.
+Relay identities and advertised exit policies: Tor Metrics / Onionoo, https://metrics.torproject.org/onionoo.html.
+The catalog date is displayed by the application. City estimates are not authoritative municipal boundaries.

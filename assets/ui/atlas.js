@@ -20,8 +20,9 @@ const labels={plan:'Plan',night:'Nuit',aerial:'Aérien IGN'};
 function init(s) {
   map=L.map('map',{zoomControl:false,attributionControl:false,minZoom:2,maxZoom:19,worldCopyJump:true}).setView([s.lat,s.lon],s.zoom);
   marker=L.marker([s.lat,s.lon],{keyboard:false,icon:L.divIcon({className:'pin',html:'<span class="pinbody"></span>',iconSize:[34,34],iconAnchor:[17,33]})}).addTo(map);
-  map.on('click',e=>{const p=e.latlng.wrap(); Kalan.point(p.lat,p.lng);});
-  map.on('dragstart',()=>{follow=false;});
+  map.on('click',e=>{const p=e.latlng.wrap(); if(!window.addRoutePoint(p))Kalan.point(p.lat,p.lng);});
+  map.on('contextmenu',e=>{const p=e.latlng.wrap();if(!window.addRoutePoint(p))Kalan.point(p.lat,p.lng);});
+  window.drawRoute();map.on('dragstart',()=>{follow=false;});
   map.on('zoomend',()=>Kalan.zoom(map.getZoom()));
   if(window.ResizeObserver) new ResizeObserver(()=>map.invalidateSize({pan:false})).observe($('map'));
 }
@@ -57,7 +58,7 @@ window.updateKalan=function(s){
   page(s.tab,false);
   drawLayer(s.style);
   if(old && old.route!==s.route){$('tileError').hidden=true;tiles.redraw();}
-  marker.setLatLng([s.lat,s.lon]);
+  marker.setLatLng([s.lat,s.lon]);window.refreshFeatures(s,old);
   if(follow && (!old||old.lat!==s.lat||old.lon!==s.lon)) {
     const p=map.latLngToContainerPoint(marker.getLatLng());
     if(!map.getSize().contains(p) || p.x<50 || p.y<45 || p.x>map.getSize().x-50 || p.y>map.getSize().y-45)map.panTo(marker.getLatLng(),{animate:false});
@@ -70,6 +71,9 @@ window.updateKalan=function(s){
   $('quickVpn').classList.toggle('on',s.route>0);
   $('quickVpn').querySelector('span').textContent=s.route>0?'Tor connecté':s.vpn?'VPN actif':'Tor déconnecté';
   $('vpnStatus').textContent=s.network;
+  $('exitInfo').textContent=s.exit || 'La connexion cherche une sortie dans la ville du repère.';
+  $('chooseExit').hidden=s.vpn;
+  $('browse').hidden=!(window.desktopKalan && s.route>0);
   $('connect').querySelector('span').textContent=s.vpn?'Arrêter le VPN':'Connecter Tor';
   $('overlay').querySelector('strong').textContent=s.floating?'Désactiver':'Activer';
   document.querySelectorAll('[data-style]').forEach(b=>b.classList.toggle('chosen',b.dataset.style===s.style));
@@ -77,7 +81,7 @@ window.updateKalan=function(s){
 };
 function openPanel(id,title) {
   releaseStick();
-  for(const p of ['stylePanel','manualPanel','optionPanel'])$(p).hidden=p!==id;
+  for(const panel of $('sheet').children)if(panel.id)panel.hidden=panel.id!==id;
   $('sheetTitle').textContent=title;
   $('sheet').showModal();
 }
@@ -100,7 +104,7 @@ $('sheet').onclick=e=>{if(e.target===$('sheet')&&e.clientY<$('sheet').getBoundin
 document.querySelectorAll('[data-style]').forEach(b=>b.onclick=()=>{Kalan.style(b.dataset.style);$('sheet').close();});
 document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>Kalan.speed(Number(b.dataset.speed)));
 document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>page(b.dataset.page));
-$('gps').onclick=()=>Kalan.action('gps'); $('connect').onclick=()=>Kalan.action('vpn');
+$('gps').onclick=()=>Kalan.action('gps'); $('connect').onclick=()=>state.vpn?Kalan.action('vpn'):Kalan.plan(state.lat,state.lon,false);
 $('overlay').onclick=()=>Kalan.action('floating'); $('developer').onclick=()=>Kalan.action('developer');
 $('google').onclick=()=>Kalan.action('google'); $('credit').onclick=()=>Kalan.action(layerName==='aerial'?'ign':'osm');
 $('plus').onclick=()=>map.zoomIn(); $('minus').onclick=()=>map.zoomOut();
@@ -131,4 +135,39 @@ stick.onkeydown=e=>{
 };
 document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseStick();});
 window.kalanBack=()=>{if($('sheet').open){$('sheet').close();return true;}if(currentPage==='vpn'){page('atlas');return true;}return false;};
+let exitPlan;
+function filterExits(){
+  const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const query=norm($('filterExit').value.trim()), list=$('exitList');
+  list.replaceChildren();
+  for(const c of exitPlan.choices.filter(c=>norm(c.label).includes(query))){
+    list.add(new Option(c.label+' · '+c.km+' km · '+c.count+' relais',String(c.id)));
+  }
+  if(!query)list.add(new Option('Laisser Tor choisir librement','-1'));
+  $('exitPanel').querySelector('button').disabled=!list.options.length;
+}
+window.offerExits=(p,manual)=>{
+  if(!p){$('exitInfo').textContent='Catalogue des villes indisponible';return;}
+  if(!manual && p.matched!==null){Kalan.connect(p.matched);return;}
+  exitPlan=p;
+  $('exitTarget').textContent='Repère GPS · '+p.target+(p.matched===null?' — aucun relais local répertorié.':'');
+  $('catalogDate').textContent='Localisation IP estimée · catalogue du '+p.published.slice(0,10);
+  $('filterExit').value='';filterExits();openPanel('exitPanel','Ville du VPN');
+};
+$('chooseExit').onclick=()=>Kalan.plan(state.lat,state.lon,true);
+$('filterExit').oninput=filterExits;
+$('exitPanel').onsubmit=e=>{e.preventDefault();if($('exitList').selectedIndex<0)return;$('sheet').close();Kalan.connect(Number($('exitList').value));};
+if(window.desktopKalan){
+  document.body.classList.add('desktop');
+  const address=document.createElement('input');address.type='url';address.id='address';address.setAttribute('aria-label','Adresse du navigateur Kalan');address.value='https://check.torproject.org/';
+  const label=document.createElement('label');label.textContent='Adresse de navigation';label.append(address);
+  $('browse').before(label);label.hidden=true;
+  new MutationObserver(()=>{label.hidden=$('browse').hidden;}).observe($('browse'),{attributes:true,attributeFilter:['hidden']});
+  $('browse').onclick=()=>Kalan.browse(address.value.trim());
+  $('developer').hidden=true;$('overlay').hidden=true;
+  $('optionPanel').querySelector('p').textContent='La simulation fournit la position à la fenêtre de navigation Kalan sur ce PC.';
+  document.querySelector('.details:last-child h3').textContent='Trafic du navigateur Kalan';
+  const status=document.createElement('p');status.id='pcError';status.setAttribute('role','alert');$('exitInfo').after(status);
+  window.showKalanError=msg=>{status.textContent=msg;page('vpn');};
+}
 Kalan.ready();
