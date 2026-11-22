@@ -42,7 +42,8 @@ impl Tunnel {
         let data = state.join("tor");
         fs::create_dir_all(&data).map_err(|e| e.to_string())?;
         let mut cmd = Command::new(tor);
-        cmd.args(["--ignore-missing-torrc", "-f"])
+        cmd.current_dir(base)
+            .args(["--ignore-missing-torrc", "-f"])
             .arg(data.join("kalan.torrc"))
             .arg("--DataDirectory")
             .arg(&data)
@@ -64,10 +65,7 @@ impl Tunnel {
                 return Err("Transport lyrebird.exe introuvable".into());
             }
             cmd.args(["--UseBridges", "1", "--ClientTransportPlugin"])
-                .arg(format!(
-                    "obfs4,snowflake,webtunnel exec \"{}\"",
-                    transport.display()
-                ));
+                .arg(r"obfs4,snowflake,webtunnel exec .\tor\lyrebird.exe");
             for line in bridges {
                 cmd.arg("--Bridge").arg(line);
             }

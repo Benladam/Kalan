@@ -44,7 +44,7 @@ final class VpnOptions {
         JSONArray lines=settings.getJSONArray("lines");
         if(lines.length()==0)return;
         String path=new File(c.getApplicationInfo().nativeLibraryDir,"liblyrebird.so").getAbsolutePath();
-        Collections.addAll(command,"--UseBridges","1","--ClientTransportPlugin","obfs4,snowflake,webtunnel exec \""+path+"\"");
+        Collections.addAll(command,"--UseBridges","1","--ClientTransportPlugin","obfs4,snowflake,webtunnel exec "+path);
         for(int i=0;i<lines.length();i++){command.add("--Bridge");command.add(lines.getString(i));}
     }
 
