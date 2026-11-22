@@ -177,13 +177,6 @@ impl App {
                 self.locate()?;
                 self.save();
             }
-            "move" => {
-                self.path.clear();
-                self.point = self
-                    .point
-                    .walk(number(1)?, number(2)?, number(3)?, self.speed.into());
-                self.locate()?;
-            }
             "search" => {
                 let term = args[1].as_str().unwrap_or("");
                 ui.evaluate_script(&format!(

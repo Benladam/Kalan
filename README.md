@@ -15,6 +15,8 @@ Kalan associe une carte de simulation GPS et Tor. Le déplacement, les trajets, 
 2. Active la position simulée dans **Carte** et connecte Tor dans **VPN Tor**.
 3. Saisis une URL HTTPS et ouvre **Navigateur Kalan**. Si le site demande ta position, utilise le dialogue d’autorisation. La simulation s’applique à cette fenêtre et l’arrêt de Tor la ferme.
 
+Sur PC, déplace le repère en cliquant sur la carte, en recherchant une ville ou en lisant un trajet. Le joystick est disponible sur Android.
+
 ## Ville de sortie Tor
 
 Kalan cherche une ville correspondant au repère GPS lors de la connexion. Si le catalogue propose des relais de cette ville, Kalan demande leurs empreintes à Tor. Sinon, choisis une ville disponible ou laisse Tor sélectionner les circuits. Déplacer le repère après la connexion conserve la sortie demandée jusqu’à la prochaine connexion.

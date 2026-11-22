@@ -110,30 +110,36 @@ $('google').onclick=()=>Kalan.action('google'); $('credit').onclick=()=>Kalan.ac
 $('plus').onclick=()=>map.zoomIn(); $('minus').onclick=()=>map.zoomOut();
 $('center').onclick=()=>{follow=true;map.panTo(marker.getLatLng());};
 $('tileError').onclick=()=>{if(state.route!==0){$('tileError').hidden=true;tiles.redraw();}};
-const stick=$('stick'), knob=stick.querySelector('.knob');
-let pointer=null, timer=0, dx=0, dy=0, last=0;
-function vector(e){
-  const r=stick.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/30,y=(e.clientY-r.top-r.height/2)/30;
-  const magnitude=Math.max(1,Math.hypot(x,y)); dx=x/magnitude; dy=y/magnitude;
-  knob.style.transform='translate('+22*dx+'px,'+22*dy+'px)';
+function mountJoystick(){
+  const template=$('joystickTemplate');
+  template.after(template.content.cloneNode(true));
+  const stick=$('stick'), knob=stick.querySelector('.knob');
+  let pointer=null, timer=0, dx=0, dy=0, last=0;
+  function vector(e){
+    const r=stick.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/30,y=(e.clientY-r.top-r.height/2)/30;
+    const magnitude=Math.max(1,Math.hypot(x,y)); dx=x/magnitude; dy=y/magnitude;
+    knob.style.transform='translate('+22*dx+'px,'+22*dy+'px)';
+  }
+  function step(){const now=performance.now();if(dx||dy)Kalan.move(dx,-dy,(now-last)/1000);last=now;}
+  function releaseStick(){
+    if(timer){clearInterval(timer);timer=0;Kalan.save();}
+    pointer=null; dx=dy=0; knob.style.transform='';
+  }
+  stick.onpointerdown=e=>{
+    if(pointer!==null)return;
+    e.preventDefault(); follow=true;pointer=e.pointerId;stick.setPointerCapture(pointer);vector(e);last=performance.now();timer=setInterval(step,90);
+  };
+  stick.onpointermove=e=>{if(e.pointerId===pointer)vector(e);};
+  stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{if(e.pointerId===pointer)releaseStick();};
+  stick.onkeydown=e=>{
+    const v={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];
+    if(v){e.preventDefault();follow=true;Kalan.move(v[0],v[1],.25);}
+  };
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseStick();});
+  return releaseStick;
 }
-function step(){const now=performance.now();if(dx||dy)Kalan.move(dx,-dy,(now-last)/1000);last=now;}
-function releaseStick(){
-  if(timer){clearInterval(timer);timer=0;Kalan.save();}
-  pointer=null; dx=dy=0; knob.style.transform='';
-}
+const releaseStick=window.desktopKalan?()=>{}:mountJoystick();
 window.releaseStick=releaseStick;
-stick.onpointerdown=e=>{
-  if(pointer!==null)return;
-  e.preventDefault(); follow=true;pointer=e.pointerId;stick.setPointerCapture(pointer);vector(e);last=performance.now();timer=setInterval(step,90);
-};
-stick.onpointermove=e=>{if(e.pointerId===pointer)vector(e);};
-stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{if(e.pointerId===pointer)releaseStick();};
-stick.onkeydown=e=>{
-  const v={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];
-  if(v){e.preventDefault();follow=true;Kalan.move(v[0],v[1],.25);}
-};
-document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseStick();});
 window.kalanBack=()=>{if($('sheet').open){$('sheet').close();return true;}if(currentPage==='vpn'){page('atlas');return true;}return false;};
 let exitPlan;
 function filterExits(){
@@ -165,6 +171,7 @@ if(window.desktopKalan){
   new MutationObserver(()=>{label.hidden=$('browse').hidden;}).observe($('browse'),{attributes:true,attributeFilter:['hidden']});
   $('browse').onclick=()=>Kalan.browse(address.value.trim());
   $('developer').hidden=true;$('overlay').hidden=true;
+  $('speedTitle').textContent='Vitesse de lecture du trajet';
   $('optionPanel').querySelector('p').textContent='La simulation fournit la position à la fenêtre de navigation Kalan sur ce PC.';
   document.querySelector('.details:last-child h3').textContent='Trafic du navigateur Kalan';
   const status=document.createElement('p');status.id='pcError';status.setAttribute('role','alert');$('exitInfo').after(status);
