@@ -1,0 +1,18 @@
+name: Vérifier le matériel virtuel de Kalan
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  guest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construire le générateur de profils
+        run: cargo build --release --locked -p kalan-core --bin kalan-vm
+      - name: Préparer QEMU et un noyau Linux invité
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 linux-image-virtual busybox-static cpio zstd
+      - name: Lire la MAC et le UUID de deux machines invitées
+        run: bash tools/test_guest_hardware.sh

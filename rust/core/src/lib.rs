@@ -1,5 +1,6 @@
 //! Shared position, city matching and Tor identity selection.
 pub mod bridges;
+pub mod hardware;
 pub mod route;
 use flate2::read::GzDecoder;
 use serde::{Deserialize, Serialize};
@@ -117,7 +118,7 @@ impl Catalog {
         rows.iter()
             .take(24)
             .map(
-                |(_, p)| serde_json::json!({"name":format!("{} · {}",p.1,p.0),"lat":p.3,"lon":p.4}),
+                |(_, p)| serde_json::json!({"name":format!("{} Â· {}",p.1,p.0),"lat":p.3,"lon":p.4}),
             )
             .collect()
     }
@@ -154,7 +155,7 @@ impl Catalog {
             }
             choices.push(Choice {
                 id,
-                label: format!("{} · {}", g.1, g.0),
+                label: format!("{} Â· {}", g.1, g.0),
                 km: km.round() as u32,
                 count: g.4.len(),
             });
@@ -162,8 +163,8 @@ impl Catalog {
         choices.sort_by_key(|c| (c.km, c.id));
         let target = nearest
             .filter(|_| best < 25.)
-            .map(|c| format!("{} · {}", c.1, c.0))
-            .unwrap_or_else(|| "Hors localité répertoriée".into());
+            .map(|c| format!("{} Â· {}", c.1, c.0))
+            .unwrap_or_else(|| "Hors localitÃ© rÃ©pertoriÃ©e".into());
         Plan {
             target,
             matched,
@@ -211,7 +212,7 @@ impl Catalog {
                 .find(|g| Self::country_id(&g.0) == Some(id))
                 .map(|g| format!("Pays {}", g.0));
         }
-        self.0.groups.get(id).map(|g| format!("{} · {}", g.1, g.0))
+        self.0.groups.get(id).map(|g| format!("{} Â· {}", g.1, g.0))
     }
     pub fn observed(&self, ip: &str) -> Option<String> {
         self.0
@@ -252,7 +253,7 @@ mod tests {
             published: "test".into(),
             places: vec![
                 Place("FR".into(), "Paris".into(), "Paris".into(), 48.85, 2.35),
-                Place("FR".into(), "Alès".into(), "Ales".into(), 44.12, 4.08),
+                Place("FR".into(), "AlÃ¨s".into(), "Ales".into(), 44.12, 4.08),
             ],
             groups: vec![Group(
                 "FR".into(),
