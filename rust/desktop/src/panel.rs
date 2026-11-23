@@ -39,6 +39,15 @@ fn file(path: &str) -> Option<Page> {
         };
     }
     Some(match path {
+        "/ui/basemap.js" => asset!("application/javascript", "basemap.js"),
+        "/ui/maplibre.js" => asset!("application/javascript", "maplibre.js"),
+        "/ui/maplibre.css" => asset!("text/css", "maplibre.css"),
+        "/ui/leaflet-maplibre.js" => asset!("application/javascript", "leaflet-maplibre.js"),
+        "/ui/liberty.json" => asset!("application/json", "liberty.json"),
+        "/ui/symbols.json" => asset!("application/json", "symbols.json"),
+        "/ui/symbols@2x.json" => asset!("application/json", "symbols@2x.json"),
+        "/ui/symbols.png" => asset!("image/png", "symbols.png"),
+        "/ui/symbols@2x.png" => asset!("image/png", "symbols@2x.png"),
         "/ui/index.html" => asset!("text/html; charset=utf-8", "index.html"),
         "/ui/features.js" => asset!("application/javascript", "features.js"),
         "/ui/atlas.js" => asset!("application/javascript", "atlas.js"),
@@ -50,25 +59,42 @@ fn file(path: &str) -> Option<Page> {
 }
 fn tile(path: &str, cache: &Path, route: i32) -> Option<Page> {
     let parts: Vec<_> = path.strip_prefix("/tiles/")?.split('/').collect();
-    if parts.len() != 4 {
-        return None;
-    }
-    let z: u32 = parts[1].parse().ok()?;
-    let x: u32 = parts[2].parse().ok()?;
-    let y: u32 = parts[3].parse().ok()?;
-    if z > 19 || x >= 1 << z || y >= 1 << z {
-        return None;
-    }
-    let (url,mime)=match parts[0]{
-        "plan"=>(format!("https://tile.openstreetmap.org/{z}/{x}/{y}.png"),"image/png"),
-        "aerial"=>(format!("https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX={z}&TILECOL={x}&TILEROW={y}"),"image/jpeg"),
-        _=>return None};
-    let local = cache.join(format!("{}-{z}-{x}-{y}", parts[0]));
+    let (url, mime) = match parts.as_slice() {
+        ["planet"] => (
+            "https://tiles.openfreemap.org/planet".to_owned(),
+            "application/json",
+        ),
+        [_, z, x, y] | ["vector", _, z, x, y] => {
+            let (z, x, y) = (
+                z.parse::<u32>().ok()?,
+                x.parse::<u32>().ok()?,
+                y.parse::<u32>().ok()?,
+            );
+            if z > 19 || x >= 1 << z || y >= 1 << z {
+                return None;
+            }
+            match parts.as_slice() {
+                ["vector", edition, ..] if parts.len()==5 && !edition.is_empty() && edition.len()<=64 && edition.bytes().all(|c| c.is_ascii_alphanumeric() || c==b'_' || c==b'-') =>
+                    (format!("https://tiles.openfreemap.org/planet/{edition}/{z}/{x}/{y}.pbf"), "application/vnd.mapbox-vector-tile"),
+                ["plan-fr", ..] => (format!("https://a.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png"), "image/png"),
+                ["aerial", ..] => (format!("https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX={z}&TILECOL={x}&TILEROW={y}"), "image/jpeg"),
+                _ => return None,
+            }
+        }
+        _ => return None,
+    };
+    let local = cache.join(parts.join("-"));
     if std::fs::metadata(&local)
         .and_then(|m| m.modified())
         .ok()
         .and_then(|m| m.elapsed().ok())
-        .is_some_and(|age| age < Duration::from_secs(7 * 86400))
+        .is_some_and(|age| {
+            age < Duration::from_secs(if parts[0] == "planet" {
+                3600
+            } else {
+                7 * 86400
+            })
+        })
     {
         if let Ok(bytes) = std::fs::read(&local) {
             return Some(response(mime, bytes));
@@ -79,7 +105,7 @@ fn tile(path: &str, cache: &Path, route: i32) -> Option<Page> {
     }
     let mut builder = ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(18))
-        .user_agent("Kalan/3.0 (Windows desktop; fr.kalan.mobile)");
+        .user_agent("Kalan/3.1 (Windows; https://github.com/Benladam/Kalan)");
     if route > 0 {
         builder = builder.proxy(ureq::Proxy::new(format!("http://127.0.0.1:{route}")).ok()?);
     }
@@ -89,10 +115,10 @@ fn tile(path: &str, cache: &Path, route: i32) -> Option<Page> {
     }
     let mut bytes = Vec::new();
     resp.into_reader()
-        .take(2_000_001)
+        .take(12_000_001)
         .read_to_end(&mut bytes)
         .ok()?;
-    if bytes.len() > 2_000_000 {
+    if bytes.len() > 12_000_000 {
         return None;
     }
     let _ = std::fs::write(local, &bytes);

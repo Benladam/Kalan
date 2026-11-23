@@ -36,7 +36,7 @@ def main():
             with path.open("wb") as out:
                 shutil.copyfileobj(tar.extractfile(name), out)
             files.append(dst_name)
-    for src in [ROOT / "LICENSE", ROOT / "README.md", ROOT / "assets/licenses/Leaflet.txt", ROOT / "assets/licenses/Geo.txt"]:
+    for src in [ROOT / "LICENSE", ROOT / "README.md", ROOT / "assets/licenses/Leaflet.txt", ROOT / "assets/licenses/Geo.txt", ROOT / "assets/licenses/MapLibre.txt", ROOT / "assets/licenses/MapLibreLeaflet.txt", ROOT / "assets/licenses/OpenFreeMap.txt"]:
         shutil.copy2(src, folder / src.name)
         files.append(src.name)
     dest = ROOT / "build/Kalan-Windows-x64.zip"

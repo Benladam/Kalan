@@ -26,15 +26,27 @@ function init(s) {
   map.on('zoomend',()=>Kalan.zoom(map.getZoom()));
   if(window.ResizeObserver) new ResizeObserver(()=>map.invalidateSize({pan:false})).observe($('map'));
 }
-function drawLayer(style) {
+function drawLayer(style, reload=false) {
   document.querySelector('.mapstage').classList.toggle('night',style==='night');
   $('styleLabel').textContent=labels[style];
   const aerial=style==='aerial', name=aerial?'aerial':'plan';
-  $('credit').textContent=aerial?'© IGN · BD ORTHO':'© OpenStreetMap';
-  if(name===layerName)return;
+  if(name===layerName && !reload)return;
   if(tiles)map.removeLayer(tiles);
   layerName=name;
   $('tileError').hidden=true;
+  const generation=++basemapGeneration;
+  if(!aerial){
+    tiles=null;
+    $('credit').textContent='OpenFreeMap · OpenMapTiles · © OpenStreetMap';
+    loadLocalizedMap(map, document.documentElement.lang, ()=>generation===basemapGeneration,
+      layer=>{tiles=layer;}, ()=>drawRaster('plan-fr'));
+    return;
+  }
+  drawRaster('aerial');
+}
+let basemapGeneration=0;
+function drawRaster(name){
+  $('credit').textContent=name==='aerial'?'© IGN · BD ORTHO':'© OpenStreetMap · OSM France';
   const layer=L.tileLayer('/tiles/'+name+'/{z}/{x}/{y}',{maxZoom:19,minZoom:2,keepBuffer:1,updateWhenIdle:true});
   let failed=false;
   layer.on('loading',()=>{failed=false;});
@@ -57,7 +69,7 @@ window.updateKalan=function(s){
   if(!map)init(s);
   page(s.tab,false);
   drawLayer(s.style);
-  if(old && old.route!==s.route){$('tileError').hidden=true;tiles.redraw();}
+  if(old && old.route!==s.route)drawLayer(s.style,true);
   marker.setLatLng([s.lat,s.lon]);window.refreshFeatures(s,old);
   if(follow && (!old||old.lat!==s.lat||old.lon!==s.lon)) {
     const p=map.latLngToContainerPoint(marker.getLatLng());
@@ -109,7 +121,7 @@ $('overlay').onclick=()=>Kalan.action('floating'); $('developer').onclick=()=>Ka
 $('google').onclick=()=>Kalan.action('google'); $('credit').onclick=()=>Kalan.action(layerName==='aerial'?'ign':'osm');
 $('plus').onclick=()=>map.zoomIn(); $('minus').onclick=()=>map.zoomOut();
 $('center').onclick=()=>{follow=true;map.panTo(marker.getLatLng());};
-$('tileError').onclick=()=>{if(state.route!==0){$('tileError').hidden=true;tiles.redraw();}};
+$('tileError').onclick=()=>{if(state.route!==0)drawLayer(state.style,true);};
 function mountJoystick(){
   const template=$('joystickTemplate');
   template.after(template.content.cloneNode(true));

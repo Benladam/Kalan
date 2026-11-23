@@ -4,7 +4,7 @@ Kalan associe une carte de simulation GPS et Tor. Le déplacement, les trajets, 
 
 ## Android
 
-- Dans **Carte**, touche un point, saisis des coordonnées ou recherche une ville. Le plan et la vue Nuit utilisent OpenStreetMap. La vue aérienne IGN couvre la France. Le bouton **Maps** ouvre le point dans Google Maps.
+- Dans **Carte**, touche un point, saisis des coordonnées ou recherche une ville. Le plan et la vue Nuit affichent les noms OpenStreetMap dans la langue de Kalan (actuellement le français), puis une transcription latine disponible. OpenFreeMap fournit les données vectorielles. Si le rendu vectoriel est indisponible, Kalan utilise le fond francophone d’OSM France. La vue aérienne IGN couvre la France. Le bouton **Maps** ouvre le point dans Google Maps.
 - Dans les réglages de **Position**, ouvre les options de développement et choisis Kalan comme application de position fictive. Lance la simulation. Le joystick déplace le repère à la vitesse choisie. Pendant la simulation, Android peut autoriser le joystick flottant.
 - **Rechercher** permet aussi d’enregistrer des favoris et de dessiner un trajet. Ajoute plusieurs étapes sur la carte et relance ce menu pour lire le trajet.
 - Dans **VPN Tor**, ouvre **Configurer le VPN** pour choisir les applications, activer la connexion au lancement, utiliser un pont ou consulter les journaux. Les changements de périmètre et de pont se font entre deux connexions. Le blocage sans VPN se règle dans Android. Le VPN transporte le TCP et la résolution DNS. Les autres connexions UDP sont bloquées pour les applications protégées.

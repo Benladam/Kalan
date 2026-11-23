@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; frame-src 'none'">
-<title>Kalan</title><link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="atlas.css"></head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; base-uri 'none'; frame-src 'none'">
+<title>Kalan</title><link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="maplibre.css"><link rel="stylesheet" href="atlas.css"></head>
 <body><header><div class="brand"><span class="brandmark">K</span>Kalan</div><button id="quickVpn" class="chip" data-page="vpn"><i></i><span>Tor déconnecté</span></button></header>
 <main id="atlas"><section class="mapstage" aria-label="Carte interactive">
 <div id="map"></div><div class="maptop"><button id="styles" class="float"><b data-icon="layers"></b><span id="styleLabel">Plan</span><span>⌄</span></button>
@@ -36,4 +36,4 @@
 <div id="optionPanel" hidden><label class="mobileOnly">Sources simulées<select id="providerMode"><option value="both">GPS et réseau (par défaut)</option><option value="gps">GPS uniquement</option><option value="network">Réseau uniquement</option></select></label><h3 id="speedTitle">Vitesse du déplacement</h3><div class="speeds"><button data-speed="2">Marche</button><button data-speed="6">Course</button><button data-speed="20">Véhicule</button></div>
 <button class="rowbtn" id="overlay"><b data-icon="cross"></b><span>Joystick flottant</span><strong>Activer</strong></button>
 <button class="rowbtn" id="developer"><b data-icon="sliders"></b><span>Options de développement</span>↗</button><p>Pour simuler la position, sélectionne Kalan comme application de position fictive dans Android.</p></div>
-</dialog><script src="leaflet.js"></script><script src="features.js"></script><script src="atlas.js"></script></body></html>
+</dialog><script src="leaflet.js"></script><script src="maplibre.js"></script><script src="leaflet-maplibre.js"></script><script src="basemap.js"></script><script src="features.js"></script><script src="atlas.js"></script></body></html>
