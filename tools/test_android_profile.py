@@ -52,7 +52,7 @@ def main():
                (n.get("text", "").upper() in ("SAVE", "ENREGISTRER") or
                 n.get("resource-id", "").endswith(":id/action_menu_select"))))
     for _ in range(20):
-        files = shell("find", "/sdcard/Download", "/sdcard/Documents", "-name", "kalan-materiel.json").splitlines()
+        files = shell("find /sdcard/Download /sdcard/Documents -name kalan-materiel.json 2>/dev/null || true").splitlines()
         if files:
             data = json.loads(shell("cat", files[0]))
             assert data == {"mac": mac, "uuid": uuid}
@@ -63,15 +63,24 @@ def main():
         raise RuntimeError("Export JSON Android introuvable")
     print("Android: the document picker saved the displayed MAC and SMBIOS UUID.", flush=True)
     tap(button("Carte"))
+    tap(button("Saisir des coordonnées"))
+    for field_index, value in enumerate(("35.6762", "139.6503")):
+        fields = [node for node in screen() if node.get("class") == "android.widget.EditText"]
+        tap(fields[field_index])
+        shell("input", "keycombination", "113", "29")
+        shell("input", "text", value)
+        shell("input", "keyevent", "KEYCODE_BACK")
+    tap(button("Placer le repère"))
     tap(button("Simuler cette position"))
     for _ in range(25):
-        if re.search(r"last location=Location\[gps 48\.85660\d*,2\.35220\d*[^\n]*mock", shell("dumpsys", "location"), re.I):
+        fixes = shell("dumpsys", "location").splitlines()
+        if any("gps 35.6762" in fix and ",139.6503" in fix and "mock" in fix.lower() for fix in fixes):
             break
         time.sleep(0.5)
     else:
         raise RuntimeError("Android did not publish the requested mock GPS position")
     tap(button("Arrêter la simulation"))
-    print("Android: mock coordinates read from the system GPS provider.", flush=True)
+    print("Android: Tokyo (35.6762, 139.6503) read from the system GPS provider.", flush=True)
 
 
 if __name__ == "__main__":
