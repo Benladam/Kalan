@@ -24,3 +24,32 @@ dialog{margin:auto auto 0;width:100%;max-width:550px;max-height:85vh;border:0;bo
 
 .blue-dot{width:14px;height:14px;border:2px solid white;border-radius:50%;background:#1675e8;box-shadow:0 0 0 2px #8dbaef}
 #readingStatus{display:block;margin:3px 0 7px;font-size:12px;color:#49495c}
+
+/* Application surfaces and map styling can be chosen independently. */
+:root { color-scheme: light; --surface:#fff; --control:#eeede8; --accent-bg:#ebe7f7; --action:#242437; --on-action:white; }
+:root[data-theme=dark] {
+  color-scheme:dark; --ink:#f4f1fb; --muted:#c1bacb; --paper:#17161e; --surface:#211f2b;
+  --line:#423e50; --purple:#cbb4ff; --control:#302c3a; --accent-bg:#393047;
+  --action:#ded2fa; --on-action:#241c33;
+}
+.theme-button { width:48px;height:48px;display:grid;place-items:center;margin-left:auto;margin-right:6px;background:none;border-radius:50%;color:var(--ink); }
+fieldset { min-width:0;border:1px solid var(--line);border-radius:14px;padding:8px 14px;margin:16px 0; }
+legend { padding:0 5px;font-weight:700; }
+.theme-options label { display:flex;align-items:center;gap:12px;min-height:48px;margin:0; }
+.theme-options input { width:auto;accent-color:var(--purple);margin:0; }
+#fixFeedback:empty {display:none}
+#fixFeedback {margin-bottom:8px}
+:root[data-theme=dark] .brandmark { background:var(--control); }
+.details,input,select,textarea {background:var(--surface);color:var(--ink)}
+.chip,.iconbtn,.styles button,.speeds button {background:var(--control)}
+.pinbadge,nav .selected {background:var(--accent-bg)}
+.primary {background:var(--action);color:var(--on-action)}
+.vpncard .primary {color:#222433}
+#readingStatus {color:var(--muted)}
+:root[data-theme=dark] .chip.on {background:#2b4028;color:#ddf6cd}
+:root[data-theme=dark] .chip.on i {background:#a0d87e}
+:root[data-theme=dark] .chosen,:root[data-theme=dark] .primary.active {background:var(--accent-bg);color:var(--ink)}
+:root[data-theme=dark] #tileError {color:#392c0b}
+:root[data-theme=dark] #invalid,:root[data-theme=dark] #pcError {color:#ffabb5}
+
+#ownerPath { white-space:pre-line; }

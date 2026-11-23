@@ -70,6 +70,7 @@ final class ObservedPosition implements LocationListener {
         if (last == null || !manager.isLocationEnabled()
             || (last.isFromMockProvider() && last.getElapsedRealtimeNanos() <= MockPosition.lastRemovalNanos)) return null;
         return new JSONObject().put("lat",last.getLatitude()).put("lon",last.getLongitude())
+            .put("altitude",last.hasAltitude() ? last.getAltitude() : null)
             .put("accuracy",last.hasAccuracy() ? last.getAccuracy() : 0)
             .put("mock",last.isFromMockProvider());
     }

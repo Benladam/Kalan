@@ -19,11 +19,16 @@ final class VpnOptions {
         List<ApplicationInfo> apps=pm.getInstalledApplications(0);
         apps.sort(new ApplicationInfo.DisplayNameComparator(pm));
         Set<String> selected=prefs(c).getStringSet("packages",Collections.emptySet());
+        Set<String> browsers = new HashSet<>();
+        Intent web = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://example.invalid/"))
+            .addCategory(Intent.CATEGORY_BROWSABLE);
+        for (ResolveInfo handler : pm.queryIntentActivities(web, PackageManager.MATCH_DEFAULT_ONLY | PackageManager.GET_RESOLVED_FILTER))
+            if (handler.filter != null && handler.filter.countDataAuthorities() == 0 && handler.activityInfo != null) browsers.add(handler.activityInfo.packageName);
         JSONArray out=new JSONArray();
         for(ApplicationInfo app:apps){
             if(!app.enabled || app.packageName.equals(c.getPackageName())) continue;
             out.put(new JSONObject().put("id",app.packageName).put("name",app.loadLabel(pm).toString())
-                .put("system",(app.flags & ApplicationInfo.FLAG_SYSTEM)!=0).put("selected",selected.contains(app.packageName)));
+                .put("browser",browsers.contains(app.packageName)).put("system",(app.flags & ApplicationInfo.FLAG_SYSTEM)!=0).put("selected",selected.contains(app.packageName)));
         }
         return out;
     }
@@ -65,14 +70,19 @@ final class VpnOptions {
             if(renew)return "250 OK".equals(r.readLine())?"Nouveaux circuits demandés pour les prochaines connexions.":"Demande de circuit refusée.";
             ArrayList<String> paths=new ArrayList<>();
             StringBuilder traffic=new StringBuilder();
+            boolean inCircuitList = false;
             for(int i=0;i<400;i++){
                 String line=r.readLine();
-                if(line==null||line.equals("250 OK")||line.startsWith("5"))break;
+                if (line == null) break;
+                if (line.equals("250+circuit-status=")) { inCircuitList = true; continue; }
+                if (inCircuitList && line.equals(".")) { inCircuitList = false; continue; }
+                if (!inCircuitList && (line.equals("250 OK") || line.matches("5[0-9]{2}[- +].*"))) break;
                 if(line.matches("250[- ]traffic/(read|written)=[0-9]+")){
                     String label=line.contains("/read=")?"Reçus":"Envoyés";
                     traffic.append(label).append(" : ").append(line.substring(line.indexOf('=')+1)).append(" octets\n");
                     continue;
                 }
+                if (!inCircuitList) continue;
                 String[] fields=line.split(" ");
                 if(onlyToken!=null && !line.contains("SOCKS_USERNAME=\""+onlyToken+"\"") && !Arrays.asList(fields).contains("SOCKS_USERNAME="+onlyToken))continue;
                 if(fields.length<3||!fields[1].equals("BUILT")||!fields[2].startsWith("$"))continue;

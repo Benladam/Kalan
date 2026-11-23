@@ -7,6 +7,7 @@ public final class TProxyService {
     public static String isolationToken(String src,int sport,String dst,int dport) {
         return fr.kalan.mobile.FlowOwners.token(src,sport,dst,dport);
     }
+    public static native long[] ownerBytes(int slot);
     public static native boolean TProxyIsRunning();
     public static native boolean TProxyStartService(String configuration, int tunFd);
     public static native boolean TProxyStopService();

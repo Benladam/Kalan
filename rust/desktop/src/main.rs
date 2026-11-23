@@ -32,6 +32,7 @@ pub enum EventMsg {
 }
 struct App {
     point: Point,
+    measurement: browser::Measurement,
     speed: i32,
     bridge: String,
     custom: String,
@@ -66,6 +67,15 @@ impl App {
             });
         Self {
             point,
+            measurement: browser::Measurement {
+                accuracy: val["accuracy"]
+                    .as_f64()
+                    .filter(|v| (1.0..=10000.0).contains(v))
+                    .unwrap_or(5.0),
+                altitude: val["altitude"]
+                    .as_f64()
+                    .filter(|v| (-12000.0..=100000.0).contains(v)),
+            },
             bridge: val["bridge"].as_str().unwrap_or("direct").to_owned(),
             custom: val["custom"].as_str().unwrap_or("").to_owned(),
             path: Default::default(),
@@ -93,10 +103,10 @@ impl App {
         }
     }
     fn save(&self) {
-        let _=fs::write(self.state.join("position.json"),json!({"lat":self.point.lat,"lon":self.point.lon,"style":self.style,"speed":self.speed,"zoom":self.zoom,"bridge":self.bridge,"custom":self.custom}).to_string());
+        let _=fs::write(self.state.join("position.json"),json!({"lat":self.point.lat,"lon":self.point.lon,"accuracy":self.measurement.accuracy,"altitude":self.measurement.altitude,"style":self.style,"speed":self.speed,"zoom":self.zoom,"bridge":self.bridge,"custom":self.custom}).to_string());
     }
     fn render(&self, ui: &WebView) {
-        let state = json!({"lat":self.point.lat,"lon":self.point.lon,"style":self.style,"speed":self.speed,"zoom":self.zoom,"tab":self.tab,"gps":self.gps,"position":"Position réelle","vpn":self.tunnel.is_some(),"floating":false,"browserOpen":self.browser.is_some(),"route":self.route.load(Ordering::Acquire).signum(),"network":self.network,"exit":self.exit,"bridge":self.bridge,"custom":self.custom,"following":!self.path.is_empty()});
+        let state = json!({"lat":self.point.lat,"lon":self.point.lon,"accuracy":self.measurement.accuracy,"altitude":self.measurement.altitude,"style":self.style,"speed":self.speed,"zoom":self.zoom,"tab":self.tab,"gps":self.gps,"position":"Position réelle","vpn":self.tunnel.is_some(),"floating":false,"browserOpen":self.browser.is_some(),"route":self.route.load(Ordering::Acquire).signum(),"network":self.network,"exit":self.exit,"bridge":self.bridge,"custom":self.custom,"following":!self.path.is_empty()});
         let _ = ui.evaluate_script(&format!("window.updateKalan?.({state})"));
     }
     fn stop(&mut self) {
@@ -109,7 +119,11 @@ impl App {
     }
     fn locate(&mut self) -> Result<()> {
         if let Some(browser) = &self.browser {
-            if let Err(e) = browser::apply_position(&browser.view, self.gps.then_some(self.point)) {
+            if let Err(e) = browser::apply_position(
+                &browser.view,
+                self.gps.then_some(self.point),
+                self.measurement,
+            ) {
                 self.browser = None;
                 return Err(e);
             }
@@ -134,6 +148,7 @@ impl App {
             &self.state,
             port,
             self.gps.then_some(self.point),
+            self.measurement,
             url,
         )?);
         Ok(())
@@ -158,6 +173,25 @@ impl App {
             "ready" => {}
             "page" => self.tab = if args[1] == "vpn" { "vpn" } else { "atlas" }.into(),
             "save" => self.save(),
+            "measure" => {
+                let accuracy = number(3)?;
+                if !(1.0..=10000.0).contains(&accuracy) {
+                    return Err("Précision invalide.".into());
+                }
+                let altitude = if args[1].as_bool().ok_or("Altitude invalide")? {
+                    let height = number(2)?;
+                    if !(-12000.0..=100000.0).contains(&height) {
+                        return Err("Altitude invalide.".into());
+                    }
+                    Some(height)
+                } else {
+                    None
+                };
+                self.measurement = browser::Measurement { accuracy, altitude };
+                self.locate()?;
+                self.save();
+                ui.evaluate_script("window.measureSaved()")?;
+            }
             "speed" => {
                 if let Some(n) = args[1].as_i64().filter(|n| (1..=80).contains(n)) {
                     self.speed = n as i32;

@@ -1053,7 +1053,7 @@ dependencies = [
 
 [[package]]
 name = "kalan-android"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "jni",
  "kalan-core",
@@ -1062,7 +1062,7 @@ dependencies = [
 
 [[package]]
 name = "kalan-core"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "flate2",
  "serde",
@@ -1071,7 +1071,7 @@ dependencies = [
 
 [[package]]
 name = "kalan-desktop"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "kalan-core",
  "serde_json",

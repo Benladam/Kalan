@@ -14,6 +14,23 @@ import java.util.Locale;
 
 public final class Dashboard extends Activity {
     private WebView web;
+    private android.widget.FrameLayout frame;
+
+    private boolean systemIsDark() {
+        return (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+            == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+    }
+    private void applyTheme(String mode) {
+        boolean dark = "dark".equals(mode) || ("system".equals(mode) && systemIsDark());
+        int paper = dark ? 0xff17161e : 0xfffaf9f5;
+        setTheme(dark ? android.R.style.Theme_Material_NoActionBar : android.R.style.Theme_Material_Light_NoActionBar);
+        web.setBackgroundColor(paper);
+        frame.setBackgroundColor(paper);
+        getWindow().setStatusBarColor(paper);
+        getWindow().setNavigationBarColor(paper);
+        getWindow().getDecorView().setSystemUiVisibility(dark ? 0 :
+            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+    }
     private ObservedPosition observed;
     private boolean ready, visible, awaitingOverlay;
     private String tab = "atlas";
@@ -31,13 +48,8 @@ public final class Dashboard extends Activity {
         if (state != null) { tab = state.getString("tab", "atlas"); selectedExit = state.getInt("exit", -1); }
         if ("fr.kalan.mobile.OPEN_VPN".equals(getIntent().getAction())) tab="vpn";
         web = new WebView(this);
-        int paper = 0xfffaf9f5;
-        web.setBackgroundColor(paper);
-        getWindow().setStatusBarColor(paper);
-        getWindow().setNavigationBarColor(paper);
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-        android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
-        frame.setBackgroundColor(paper);
+        frame = new android.widget.FrameLayout(this);
+        applyTheme(VpnOptions.prefs(this).getString("theme", "system"));
         if (Build.VERSION.SDK_INT >= 35) frame.setOnApplyWindowInsetsListener((v,i) -> {
             android.graphics.Insets b = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
             v.setPadding(b.left, b.top, b.right, b.bottom);
@@ -67,12 +79,24 @@ public final class Dashboard extends Activity {
                 .put("network", Session.network).put("route", Integer.signum(TorTunnel.mapRoute))
                 .put("floating", MockPosition.floatingEnabled()).put("exit", TorTunnel.exitInfo);
             SharedPreferences cfg=VpnOptions.prefs(this);
-            s.put("atlasIcon",getPackageManager().getComponentEnabledSetting(new ComponentName(this,getPackageName()+".AtlasLauncher")) == android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED);
+            s.put("altitude", AtlasPoint.altitude).put("accuracy", AtlasPoint.accuracy);
+            s.put("launcher", currentLauncher());
             s.put("bridge",cfg.getString("bridge","direct")).put("custom",cfg.getString("custom",""))
                 .put("auto",cfg.getBoolean("auto",false)).put("selectedOnly",cfg.getBoolean("selectedOnly",false)).put("appCount",VpnOptions.count(this));
             s.put("verbose",cfg.getBoolean("verbose",false)).put("providers",cfg.getString("providers","both")).put("following",MockPosition.following());
         } catch (JSONException ignored) { return; }
         web.evaluateJavascript("window.updateKalan(" + s + ")", null);
+    }
+
+    private static final String[] LAUNCHERS = {"Launcher", "AtlasLauncher", "NuitLauncher", "ReliefLauncher"};
+    private ComponentName launcher(String alias) {
+        return new ComponentName(this, getPackageName() + "." + alias);
+    }
+    private String currentLauncher() {
+        for (String alias : LAUNCHERS)
+            if (getPackageManager().getComponentEnabledSetting(launcher(alias)) ==
+                android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED) return alias;
+        return LAUNCHERS[0];
     }
 
     private void open(String url, String preferred) {
@@ -180,6 +204,10 @@ public final class Dashboard extends Activity {
                 result=renew?(FlowOwners.renew(uid)?"Nouveau circuit demandé pour les prochaines connexions.":"Application inactive."):
                     VpnOptions.control(Dashboard.this,false,token);
             }catch(Exception e){result="Contrôleur de circuits indisponible.";}
+            long[] bytes = FlowOwners.traffic(uid);
+            if (bytes != null) result += "\n\nTrafic TCP de cette session\nEnvoyé : " +
+                android.text.format.Formatter.formatFileSize(Dashboard.this, bytes[0]) + " · Reçu : " +
+                android.text.format.Formatter.formatFileSize(Dashboard.this, bytes[1]);
             String text=JSONObject.quote(result);
             runOnUiThread(()->{if(visible && web!=null)web.evaluateJavascript("window.appCircuitResult("+uid+","+text+")",null);});
         }
@@ -211,6 +239,31 @@ public final class Dashboard extends Activity {
             runOnUiThread(() -> { if (visible) AtlasPoint.step(Dashboard.this, east, north, seconds); });
         }
         @JavascriptInterface public void save() { runOnUiThread(AtlasPoint::save); }
+        @JavascriptInterface public void setLauncher(String chosen) { runOnUiThread(() -> {
+            if (!java.util.Arrays.asList(LAUNCHERS).contains(chosen)) return;
+            android.content.pm.PackageManager pm = getPackageManager();
+            int flags = android.content.pm.PackageManager.DONT_KILL_APP;
+            pm.setComponentEnabledSetting(launcher(chosen), android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED, flags);
+            for (String alias : LAUNCHERS) if (!chosen.equals(alias))
+                pm.setComponentEnabledSetting(launcher(alias), android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED, flags);
+            render();
+        }); }
+        @JavascriptInterface public boolean systemDark() { return systemIsDark(); }
+        @JavascriptInterface public void theme(String mode) { runOnUiThread(() -> {
+            if (!"dark".equals(mode) && !"light".equals(mode) && !"system".equals(mode)) return;
+            VpnOptions.prefs(Dashboard.this).edit().putString("theme", mode).apply();
+            applyTheme(mode);
+        }); }
+        @JavascriptInterface public void measure(boolean hasAltitude, double altitude, double accuracy) { runOnUiThread(() -> {
+            if (!Double.isFinite(accuracy) || accuracy < 1 || accuracy > 10000 ||
+                (hasAltitude && (!Double.isFinite(altitude) || altitude < -12000 || altitude > 100000))) return;
+            AtlasPoint.accuracy = (float)accuracy;
+            AtlasPoint.altitude = hasAltitude ? altitude : null;
+            AtlasPoint.save();
+            MockPosition.publishNow();
+            render();
+            web.evaluateJavascript("window.measureSaved()", null);
+        }); }
         @JavascriptInterface public void speed(int speed) { runOnUiThread(() -> {
             if (speed >= 1 && speed <= 80) { AtlasPoint.speed = speed; AtlasPoint.save(); render(); }
         }); }
@@ -230,14 +283,6 @@ public final class Dashboard extends Activity {
                     if (Session.gps) stopService(new Intent(Dashboard.this, MockPosition.class));
                     else startForegroundService(new Intent(Dashboard.this, MockPosition.class));
                     break;
-                case "appearance":
-                    android.content.pm.PackageManager pm=getPackageManager();
-                    ComponentName normal=new ComponentName(Dashboard.this,getPackageName()+".Launcher");
-                    ComponentName atlas=new ComponentName(Dashboard.this,getPackageName()+".AtlasLauncher");
-                    boolean atlasActive=pm.getComponentEnabledSetting(atlas)==android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
-                    pm.setComponentEnabledSetting(atlasActive?normal:atlas,1,android.content.pm.PackageManager.DONT_KILL_APP);
-                    pm.setComponentEnabledSetting(atlasActive?atlas:normal,2,android.content.pm.PackageManager.DONT_KILL_APP);
-                    render(); break;
                 case "bridgeDirectory": open("https://bridges.torproject.org/", null); break;
                 case "voice":
                     Intent speech=new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);

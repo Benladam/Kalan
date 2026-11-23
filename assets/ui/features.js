@@ -4,6 +4,30 @@ function readLocal(key,fallback){
   try{return JSON.parse(localStorage.getItem(key))||fallback;}catch{return fallback;}
 }
 function saveLocal(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch{}}
+const themes = document.querySelectorAll('input[name=theme]');
+const systemScheme = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme(){
+  const mode = readLocal('theme', 'system');
+  const selected = Array.from(themes).find(input => input.value === mode) || themes[0];
+  selected.checked = true;
+  const fromSystem = window.desktopKalan ? systemScheme.matches : Kalan.systemDark();
+  const dark = selected.value === 'dark' || (selected.value === 'system' && fromSystem);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  if (!window.desktopKalan) Kalan.theme(selected.value);
+}
+for (const input of themes) input.onchange = () => { saveLocal('theme', input.value); applyTheme(); };
+systemScheme.addEventListener('change', applyTheme);
+applyTheme();
+
+const fixForm = document.getElementById('fixOptions');
+fixForm.oninput = () => { document.getElementById('fixFeedback').textContent = ''; };
+window.measureSaved = () => { document.getElementById('fixFeedback').textContent = 'Mesure enregistrée.'; };
+fixForm.onsubmit = event => {
+  event.preventDefault();
+  if (!fixForm.reportValidity()) return;
+  const field = $('fixAltitude');
+  Kalan.measure(field.value !== '', field.value === '' ? 0 : field.valueAsNumber, $('fixAccuracy').valueAsNumber);
+};
 function drawRoute(){
   if(routeLine)routeLine.remove();
   routeLine=L.polyline(routePoints,{color:'#7048c1',weight:4}).addTo(map);
@@ -44,11 +68,30 @@ function showInfo(title,text,label,action){
   $('infoText').textContent=text;const b=$('infoAction');b.hidden=!label;b.textContent=label||'';b.onclick=action||null;
   if($('sheet').open)$('sheet').close();openPanel('infoPanel',title);
 }
-window.showCircuits=text=>showInfo('Circuits Tor',text,'Demander de nouveaux circuits',()=>Kalan.circuits(true));
+const confirmRenew = document.getElementById('confirmRenew');
+confirmRenew.checked = readLocal('confirmRenew', false);
+confirmRenew.onchange = () => saveLocal('confirmRenew', confirmRenew.checked);
+function requestRenew(action) {
+  if (!confirmRenew.checked) { action(); return; }
+  const previous = Array.from($('sheet').children).find(node => node.id && !node.hidden);
+  const title = $('sheetTitle').textContent;
+  const back = () => openPanel(previous.id, title);
+  $('cancelRenew').onclick = back;
+  $('acceptRenew').onclick = () => { back(); action(); };
+  openPanel('renewPanel', 'Renouveler les circuits ?');
+}
+window.showCircuits=text=>showInfo('Circuits Tor',text,'Demander de nouveaux circuits',()=>requestRenew(()=>Kalan.circuits(true)));
 window.refreshFeatures=(s,old)=>{
+  if (!old || old.accuracy !== s.accuracy || old.altitude !== s.altitude) {
+    $('fixAccuracy').value = s.accuracy;
+    $('fixAltitude').value = s.altitude ?? '';
+  }
   const names={direct:'Direct',obfs4:'obfs4',snowflake:'Snowflake',custom:'Ponts personnels'};
   $('vpnOptions').textContent='Configurer le VPN · '+(names[s.bridge]||names.direct);
-  $('appearance').textContent='Icône et nom · '+(s.atlasIcon?'Kalan Atlas':'Kalan');
+  if (!window.desktopKalan) {
+    $('launcher').value = s.launcher;
+    $('appearance').textContent = 'Thème et icône · ' + $('launcher').selectedOptions[0].text;
+  }
   if(document.activeElement!==$('customSpeed'))$('customSpeed').value=(s.speed*speedFactor()).toFixed(1);
   $('autoVPN').checked=!!s.auto;$('verbose').checked=!!s.verbose;
   $('appsBtn').textContent=s.selectedOnly?'Applications protégées · '+s.appCount:'Toutes les applications protégées';
@@ -64,10 +107,15 @@ function drawApps(){
   list.replaceChildren();list.hidden=$('allApps').checked;
   if(list.hidden)return;
   for(const app of appList){
-    if((app.system&&!$('systemApps').checked)||!(app.name+' '+app.id).toLowerCase().includes(text))continue;
+    const category = $('appCategory').value;
+    if ((category==='browser' && !app.browser) || (category==='selected' && !selectedApps.has(app.id))) continue;
+    if((category==='all'&&app.system&&!$('systemApps').checked)||!(app.name+' '+app.id).toLowerCase().includes(text))continue;
     const label=document.createElement('label');label.className='checkrow';
     const box=document.createElement('input');box.type='checkbox';box.checked=selectedApps.has(app.id);
-    box.onchange=()=>box.checked?selectedApps.add(app.id):selectedApps.delete(app.id);
+    box.onchange=()=>{
+      if (box.checked) selectedApps.add(app.id); else selectedApps.delete(app.id);
+      if (category==='selected') drawApps();
+    };
     label.append(box,document.createTextNode(app.name));list.append(label);
   }
 }
@@ -85,7 +133,7 @@ document.getElementById('circuitsBtn').onclick=()=>Kalan.circuits(false);
 document.getElementById('appCircuits').onclick=()=>{
   const list=$('circuitOwner');list.replaceChildren();
   for(const app of JSON.parse(Kalan.circuitApps()))list.add(new Option(app.label,String(app.uid)));
-  $('renewOwner').disabled=!list.options.length;
+  $('refreshOwner').disabled=$('renewOwner').disabled=!list.options.length;
   $('ownerPath').textContent=list.options.length?'Lecture des circuits…':'Aucune application observée pour le moment.';
   openPanel('appCircuitPanel','Circuits par application');
   if(list.options.length)Kalan.appCircuit(Number(list.value),false);
@@ -93,7 +141,11 @@ document.getElementById('appCircuits').onclick=()=>{
 document.getElementById('circuitOwner').onchange=e=>{
   $('ownerPath').textContent='Lecture des circuits…';Kalan.appCircuit(Number(e.target.value),false);
 };
-document.getElementById('renewOwner').onclick=()=>Kalan.appCircuit(Number($('circuitOwner').value),true);
+document.getElementById('refreshOwner').onclick=()=>Kalan.appCircuit(Number($('circuitOwner').value),false);
+document.getElementById('renewOwner').onclick=()=>{
+  const uid = Number($('circuitOwner').value);
+  requestRenew(() => Kalan.appCircuit(uid,true));
+};
 window.appCircuitResult=(uid,text)=>{if(String(uid)===$('circuitOwner').value)$('ownerPath').textContent=text;};
 document.getElementById('logsBtn').onclick=()=>showInfo('Journaux de Tor',Kalan.logs(),'Copier les journaux',()=>{Kalan.copyLogs();$('infoAction').textContent='Copié';});
 document.getElementById('providerMode').onchange=e=>Kalan.providers(e.target.value);
@@ -103,6 +155,10 @@ document.getElementById('appsBtn').onclick=()=>{
 };
 document.getElementById('allApps').onchange=drawApps;
 document.getElementById('systemApps').onchange=drawApps;
+document.getElementById('appCategory').onchange=()=>{
+  $('systemApps').disabled=$('appCategory').value!=='all';
+  drawApps();
+};
 document.getElementById('appSearch').oninput=drawApps;
 document.getElementById('saveApps').onclick=()=>Kalan.routing(!$('allApps').checked,JSON.stringify([...selectedApps]));
 document.getElementById('helpBtn').onclick=()=>showInfo('Aide et confidentialité',
@@ -133,7 +189,8 @@ document.getElementById('addressSearch').onclick=async()=>{
   }catch{if(q===$('cityQuery').value.trim())list.textContent='Recherche en ligne indisponible.';}
   finally{button.disabled=false;}
 };
-document.getElementById('appearance').onclick=()=>Kalan.action('appearance');
+document.getElementById('launcher').onchange = e => Kalan.setLauncher(e.target.value);
+document.getElementById('appearance').onclick = () => openPanel('themePanel','Thème de Kalan');
 document.getElementById('report').onclick=()=>Kalan.action('report');
 document.getElementById('bridgeDirectory').onclick=()=>Kalan.action('bridgeDirectory');
 function speedFactor(){return $('speedUnit').value==='mph'?2.236936:3.6;}

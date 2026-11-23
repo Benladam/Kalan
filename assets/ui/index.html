@@ -2,7 +2,7 @@
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; base-uri 'none'; frame-src 'none'">
 <title>Kalan</title><link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="maplibre.css"><link rel="stylesheet" href="atlas.css"></head>
-<body><header><div class="brand"><span class="brandmark">K</span>Kalan</div><button id="quickVpn" class="chip" data-page="vpn"><i></i><span>Tor déconnecté</span></button></header>
+<body><header><div class="brand"><span class="brandmark">K</span>Kalan</div><button class="theme-button" id="themeButton" aria-label="Thème de Kalan" title="Thème de Kalan"><b data-icon="theme"></b></button><button id="quickVpn" class="chip" data-page="vpn"><i></i><span>Tor déconnecté</span></button></header>
 <main id="atlas"><section class="mapstage" aria-label="Carte interactive">
 <div id="map"></div><div class="maptop"><button id="styles" class="float"><b data-icon="layers"></b><span id="styleLabel">Plan</span><span>⌄</span></button>
 <button class="float" id="places">Rechercher</button><button class="float square" id="manual" aria-label="Saisir des coordonnées"><b data-icon="cross"></b></button></div>
@@ -18,6 +18,12 @@
 <div class="details"><h3>Connexion</h3><button class="rowbtn" id="vpnOptions">Configurer le VPN</button><button class="rowbtn" id="helpBtn">Aide et confidentialité</button></div><div class="details"><h3>Ville de sortie</h3><p id="exitInfo">La connexion cherche une sortie dans la ville du repère.</p><button class="rowbtn" id="chooseExit">Choisir une ville VPN…</button><button class="primary" id="browse" hidden>Ouvrir le navigateur Kalan</button></div><div class="details"><h3>Trafic du VPN</h3><div><span>Connexions TCP</span><strong>Via Tor</strong></div><div><span>Résolution DNS</span><strong>Via Tor</strong></div><div><span>Autre trafic UDP</span><strong>Bloqué</strong></div></div></div></main>
 <nav><button data-page="atlas" class="selected"><b data-icon="map"></b>Carte</button><button data-page="vpn"><b data-icon="shield"></b>VPN Tor</button></nav>
 <dialog id="sheet"><div class="sheethead"><h2 id="sheetTitle"></h2><button class="iconbtn" id="close" aria-label="Fermer">×</button></div>
+<div id="themePanel" hidden><fieldset class="theme-options"><legend>Apparence</legend>
+<label><input type="radio" name="theme" value="system">Système</label>
+<label><input type="radio" name="theme" value="light">Clair</label>
+<label><input type="radio" name="theme" value="dark">Sombre</label></fieldset>
+<label class="mobileOnly">Icône sur l’écran d’accueil<select id="launcher"><option value="Launcher">Kalan</option><option value="AtlasLauncher">Kalan Atlas</option><option value="NuitLauncher">Kalan Nuit</option><option value="ReliefLauncher">Kalan Relief</option></select></label>
+<p>Le style du fond de carte se choisit sur la carte.</p></div>
 <div id="vpnPanel" hidden>
 <p class="mobileOnly" id="dnsNotice" hidden>Un DNS privé strict est configuré dans Android. En cas de problème de résolution avec Tor, vérifie ce réglage.</p><button class="rowbtn mobileOnly" id="notifications">Notifications de session</button><button class="rowbtn mobileOnly" id="appearance"></button><button class="rowbtn" id="licenses">Licences des composants ↗</button><button class="rowbtn" id="report">Signaler un problème avec Kalan ↗</button><button class="rowbtn" id="bridgeDirectory">Obtenir des ponts auprès du Projet Tor ↗</button>
 <button class="rowbtn mobileOnly" id="appsBtn">Applications protégées</button>
@@ -28,11 +34,13 @@
 <button class="rowbtn mobileOnly" id="lockdown">Blocage sans VPN · réglages Android ↗</button>
 <button class="rowbtn mobileOnly" id="circuitsBtn">Circuits actifs</button>
 <button class="rowbtn mobileOnly" id="appCircuits">Circuits par application</button>
+<label class="checkrow mobileOnly"><input id="confirmRenew" type="checkbox">Demander confirmation avant de renouveler les circuits</label>
 <button class="rowbtn mobileOnly" id="logsBtn">Journaux de Tor</button>
 <label class="checkrow mobileOnly"><input type="checkbox" id="verbose">Journaux détaillés à la prochaine connexion</label></div>
-<div id="appsPanel" hidden><label class="checkrow"><input id="allApps" type="checkbox">Protéger toutes les applications</label><input id="appSearch" type="search" placeholder="Rechercher une application"><label class="checkrow"><input id="systemApps" type="checkbox">Afficher les applications système</label><div id="appRows" class="scrollrows"></div><button class="primary" id="saveApps">Enregistrer les applications</button></div>
+<div id="appsPanel" hidden><label class="checkrow"><input id="allApps" type="checkbox">Protéger toutes les applications</label><input id="appSearch" type="search" placeholder="Rechercher une application"><label>Liste des applications<select id="appCategory"><option value="all">Toutes les catégories</option><option value="browser">Navigateurs</option><option value="selected">Applications sélectionnées</option></select></label><label class="checkrow"><input id="systemApps" type="checkbox">Afficher les applications système</label><div id="appRows" class="scrollrows"></div><button class="primary" id="saveApps">Enregistrer les applications</button></div>
 <div id="appCircuitPanel" hidden><label>Applications ayant ouvert une connexion<select id="circuitOwner"></select></label>
-<p id="ownerPath"></p><button class="rowbtn" id="renewOwner">Renouveler pour cette application</button></div>
+<p id="ownerPath"></p><button class="rowbtn" id="refreshOwner">Actualiser les relais et le trafic</button><button class="rowbtn" id="renewOwner">Renouveler pour cette application</button></div>
+<div id="renewPanel" hidden><p>Les prochaines connexions utiliseront les nouveaux circuits. Les connexions déjà ouvertes peuvent garder leur relais de sortie.</p><button id="acceptRenew" class="primary">Renouveler</button><button id="cancelRenew" class="rowbtn">Annuler</button></div>
 <div id="infoPanel" hidden><p id="infoText"></p><button id="infoAction" class="rowbtn" hidden></button></div>
 <div id="placesPanel" hidden><label>Ville ou commune<input type="search" id="cityQuery" placeholder="Paris, Alès, Séoul…"></label><button class="rowbtn mobileOnly" id="voice">Dicter un lieu</button><button class="rowbtn" id="addressSearch">Rechercher cette adresse avec Photon ↗</button><div id="addressResults" class="scrollrows"></div><div id="cityResults" class="scrollrows"></div><label>Nom du lieu ou du trajet<input id="savedName" maxlength="80" placeholder="Facultatif"></label><button id="favorite" class="rowbtn">☆ Enregistrer le point en favori</button><div id="favorites" class="scrollrows"></div><button id="routeEdit" class="rowbtn">Dessiner un itinéraire</button><label>Calcul du trajet<select id="routeMode"><option value="line">Lignes droites entre les étapes</option><option value="foot">À pied</option><option value="car">En voiture</option></select></label>
 <button class="rowbtn" id="routeCompute" hidden>Envoyer les étapes à OSRM et calculer</button><small id="routeMessage" role="status"></small>
@@ -41,6 +49,10 @@
 <form id="manualPanel" hidden><label>Latitude<input id="lat" inputmode="text" required></label><label>Longitude<input id="lon" inputmode="text" required></label><p id="invalid" role="alert" hidden>Latitude de −90 à 90 et longitude de −180 à 180.</p><button class="primary">Placer le repère</button></form>
 <div id="optionPanel" hidden><label class="mobileOnly">Sources simulées<select id="providerMode"><option value="both">GPS et réseau (par défaut)</option><option value="gps">GPS uniquement</option><option value="network">Réseau uniquement</option></select></label><h3 id="speedTitle">Vitesse du déplacement</h3><div class="speeds"><button data-speed="2">Marche</button><button data-speed="6">Course</button><button data-speed="20">Véhicule</button></div>
 <label>Unité de vitesse<select id="speedUnit"><option value="kmh">km/h</option><option value="mph">mph</option></select></label><label>Vitesse personnalisée<input type="number" id="customSpeed" step="any"></label>
+<form id="fixOptions"><fieldset><legend>Mesure simulée</legend>
+<label>Altitude en mètres (facultative)<input id="fixAltitude" type="number" min="-12000" max="100000" step="any" placeholder="Non renseignée"></label>
+<label>Précision horizontale en mètres<input required id="fixAccuracy" type="number" min="1" max="10000" step="any"></label>
+<button class="rowbtn" type="submit">Appliquer la mesure</button><small id="fixFeedback" role="status"></small></fieldset></form>
 <label class="checkrow mobileOnly"><input type="checkbox" id="showStick">Afficher le joystick sur la carte</label>
 <button class="rowbtn" id="overlay"><b data-icon="cross"></b><span>Joystick flottant</span><strong>Activer</strong></button>
 <button class="rowbtn mobileOnly" id="battery">Réglages de batterie de Kalan ↗</button><button class="rowbtn" id="developer"><b data-icon="sliders"></b><span>Options de développement</span>↗</button><p>Pour simuler la position, sélectionne Kalan comme application de position fictive dans Android.</p></div>

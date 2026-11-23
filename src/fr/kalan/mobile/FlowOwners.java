@@ -15,11 +15,16 @@ import java.util.UUID;
 public final class FlowOwners {
     private static volatile ConnectivityManager network;
     private static final TreeMap<Integer,String> tokens = new TreeMap<>();
+    private static final TreeMap<Integer,Integer> slots = new TreeMap<>();
+    static synchronized long[] traffic(int uid) {
+        Integer slot = slots.get(uid);
+        return slot == null ? null : org.amnezia.awg.hevtunnel.TProxyService.ownerBytes(slot);
+    }
     static synchronized void start(Context c) {
-        tokens.clear();
+        tokens.clear(); slots.clear();
         network=c.getSystemService(ConnectivityManager.class);
     }
-    static synchronized void stop() { network=null; tokens.clear(); }
+    static synchronized void stop() { network=null; tokens.clear(); slots.clear(); }
     public static String token(String src,int sport,String dst,int dport) {
         ConnectivityManager cm=network;
         if(cm!=null) try {
@@ -27,10 +32,14 @@ public final class FlowOwners {
                 new InetSocketAddress(InetAddress.getByName(src),sport),
                 new InetSocketAddress(InetAddress.getByName(dst),dport));
             synchronized(FlowOwners.class) {
-                if(uid>=0 && network==cm) return tokens.computeIfAbsent(uid,k->UUID.randomUUID().toString());
+                if(uid>=0 && network==cm) {
+                    int slot = slots.computeIfAbsent(uid, key -> slots.size() + 1);
+                    String credential = tokens.computeIfAbsent(uid, key -> UUID.randomUUID().toString());
+                    return slot + ":" + credential;
+                }
             }
         } catch (java.io.IOException | RuntimeException ignored) {}
-        return UUID.randomUUID().toString();
+        return "0:" + UUID.randomUUID();
     }
     static synchronized boolean renew(int uid) {
         if(network==null || !tokens.containsKey(uid))return false;

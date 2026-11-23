@@ -1,5 +1,5 @@
 diff --git a/src/hev-jni.c b/src/hev-jni.c
-index 6639837..86dfd94 100644
+index 6639837..e929a7b 100644
 --- a/src/hev-jni.c
 +++ b/src/hev-jni.c
 @@ -24,7 +24,7 @@
@@ -20,7 +20,42 @@ index 6639837..86dfd94 100644
  static pthread_t work_thread;
  static pthread_mutex_t mutex;
  static pthread_key_t current_jni_env;
-@@ -87,6 +89,11 @@ JNI_OnLoad (JavaVM *vm, void *reserved)
+@@ -56,7 +58,34 @@ static jboolean native_stop_service (JNIEnv *env, jobject thiz);
+ static jboolean native_is_running (JNIEnv *env, jobject thiz);
+ static jlongArray native_get_stats (JNIEnv *env, jobject thiz);
+ 
++/* Slot zero is unattributed. Slots are stable across circuit rotations and
++ * reset only between tunnel runs. Count TCP payload at the SOCKS boundary. */
++#define OWNER_SLOTS 4096
++static atomic_ullong owner_bytes[OWNER_SLOTS + 1][2];
++
++void
++kalan_add_bytes (unsigned slot, unsigned incoming, size_t bytes)
++{
++    if (slot && slot <= OWNER_SLOTS)
++        atomic_fetch_add_explicit (&owner_bytes[slot][incoming], bytes, memory_order_relaxed);
++}
++
++static jlongArray
++native_owner_bytes (JNIEnv *env, jobject thiz, jint slot)
++{
++    if (slot < 1 || slot > OWNER_SLOTS)
++        return NULL;
++    jlong values[2];
++    for (int i = 0; i < 2; ++i)
++        values[i] = atomic_load_explicit (&owner_bytes[slot][i], memory_order_relaxed);
++    jlongArray array = (*env)->NewLongArray (env, 2);
++    if (array)
++        (*env)->SetLongArrayRegion (env, array, 0, 2, values);
++    return array;
++}
++
+ static JNINativeMethod native_methods[] = {
++    { "ownerBytes", "(I)[J", (void *)native_owner_bytes },
+     { "TProxyStartService", "(Ljava/lang/String;I)Z",
+       (void *)native_start_service },
+     { "TProxyStopService", "()Z", (void *)native_stop_service },
+@@ -87,6 +116,11 @@ JNI_OnLoad (JavaVM *vm, void *reserved)
          return JNI_ERR;
      res = (*env)->RegisterNatives (env, klass, native_methods,
                                     N_ELEMENTS (native_methods));
@@ -32,7 +67,7 @@ index 6639837..86dfd94 100644
      (*env)->DeleteLocalRef (env, klass);
      if (res < 0)
          return JNI_ERR;
-@@ -97,6 +104,92 @@ JNI_OnLoad (JavaVM *vm, void *reserved)
+@@ -97,6 +131,92 @@ JNI_OnLoad (JavaVM *vm, void *reserved)
      return JNI_VERSION_1_4;
  }
  
@@ -125,20 +160,50 @@ index 6639837..86dfd94 100644
  static void *
  thread_handler (void *data)
  {
+@@ -147,6 +267,9 @@ native_start_service (JNIEnv *env, jobject thiz, jstring config_path, jint fd)
+         goto exit;
+     }
+ 
++    for (int slot = 1; slot <= OWNER_SLOTS; ++slot)
++        for (int i = 0; i < 2; ++i)
++            atomic_store_explicit (&owner_bytes[slot][i], 0, memory_order_relaxed);
+     atomic_store_explicit (&is_running, 1, memory_order_release);
+     res = pthread_create (&work_thread, NULL, thread_handler, tdata);
+     if (res != 0) {
 diff --git a/src/hev-socks5-session-tcp.c b/src/hev-socks5-session-tcp.c
-index 7a6a528..ef3b18e 100644
+index 7a6a528..e93df55 100644
 --- a/src/hev-socks5-session-tcp.c
 +++ b/src/hev-socks5-session-tcp.c
-@@ -11,6 +11,8 @@
+@@ -9,8 +9,12 @@
+ 
+ #include <errno.h>
  #include <string.h>
++#include <stdlib.h>
  
  #include <lwip/tcp.h>
 +#include <lwip/ip_addr.h>
++void kalan_add_bytes (unsigned slot, unsigned incoming, size_t bytes);
 +void kalan_flow_token (const char *, int, const char *, int, char [64]);
  
  #include <hev-task.h>
  #include <hev-task-io.h>
-@@ -327,10 +329,20 @@ hev_socks5_session_tcp_construct (HevSocks5SessionTCP *self,
+@@ -70,6 +74,7 @@ tcp_splice_f (HevSocks5SessionTCP *self)
+                 res = -1;
+         } else {
+             hev_task_mutex_lock (self->mutex);
++            kalan_add_bytes (self->owner_slot, 0, s);
+             while (s > 0) {
+                 u16_t n = (s > 0xffff) ? 0xffff : s;
+ 
+@@ -105,6 +110,7 @@ tcp_splice_b (HevSocks5SessionTCP *self)
+             else
+                 res = -1;
+         } else {
++            kalan_add_bytes (self->owner_slot, 1, s);
+             hev_ring_buffer_write_finish (self->buffer, s);
+         }
+     } else {
+@@ -327,10 +333,25 @@ hev_socks5_session_tcp_construct (HevSocks5SessionTCP *self,
      if (res < 0)
          return -1;
  
@@ -148,8 +213,13 @@ index 7a6a528..ef3b18e 100644
 +        ipaddr_ntoa_r (&pcb->local_ip, destination, sizeof destination))
 +        kalan_flow_token (source, pcb->remote_port, destination, pcb->local_port,
 +                          self->isolation_token);
-+    if (!self->isolation_token[0])
++    /* Slot is local accounting metadata. Send only the random credential to Tor. */
++    char *separator;
++    unsigned long slot = strtoul (self->isolation_token, &separator, 10);
++    if (separator == self->isolation_token || *separator != ':' || !separator[1])
 +        return -1;
++    self->owner_slot = (unsigned)slot;
++    memmove (self->isolation_token, separator + 1, strlen (separator + 1) + 1);
 +
      res = hev_socks5_client_tcp_construct (&self->base, &addr);
      if (res < 0)
@@ -160,14 +230,15 @@ index 7a6a528..ef3b18e 100644
  
      HEV_OBJECT (self)->klass = HEV_SOCKS5_SESSION_TCP_TYPE;
 diff --git a/src/hev-socks5-session-tcp.h b/src/hev-socks5-session-tcp.h
-index 12ad520..c960f00 100644
+index 12ad520..37ee454 100644
 --- a/src/hev-socks5-session-tcp.h
 +++ b/src/hev-socks5-session-tcp.h
-@@ -25,6 +25,7 @@ typedef struct _HevSocks5SessionTCPClass HevSocks5SessionTCPClass;
+@@ -25,6 +25,8 @@ typedef struct _HevSocks5SessionTCPClass HevSocks5SessionTCPClass;
  struct _HevSocks5SessionTCP
  {
      HevSocks5ClientTCP base;
 +    char isolation_token[64];
++    unsigned owner_slot;
  
      HevSocks5SessionData data;
  

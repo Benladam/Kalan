@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="fr.kalan.mobile"
-    android:versionCode="5" android:versionName="3.2">
+    android:versionCode="6" android:versionName="3.3">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
@@ -19,6 +19,12 @@
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity-alias>
         <activity-alias android:name=".AtlasLauncher" android:targetActivity=".Dashboard" android:label="Kalan Atlas" android:icon="@drawable/atlas_icon" android:exported="true" android:enabled="false">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".NuitLauncher" android:targetActivity=".Dashboard" android:label="Kalan Nuit" android:icon="@drawable/nuit_icon" android:exported="true" android:enabled="false">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".ReliefLauncher" android:targetActivity=".Dashboard" android:label="Kalan Relief" android:icon="@drawable/relief_icon" android:exported="true" android:enabled="false">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity-alias>
         <service android:name=".TorTile" android:label="Kalan · Tor" android:icon="@drawable/kalan" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true">

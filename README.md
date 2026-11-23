@@ -9,6 +9,16 @@ Kalan associe une carte de simulation GPS et Tor. Le déplacement, les trajets, 
 - **Rechercher** permet aussi d’enregistrer des favoris et de dessiner un trajet. Nomme les lieux et les trajets pour les retrouver. Le tracé droit fonctionne hors ligne. Pour suivre les rues, sélectionne **À pied** ou **En voiture**, puis envoie les étapes au calculateur OSRM. La recherche d’adresse ou de point d’intérêt interroge Photon uniquement à la demande. Le catalogue de villes fonctionne hors ligne. Les commandes de vitesse proposent les km/h et les mph.
 - Dans **VPN Tor**, ouvre **Configurer le VPN** pour choisir les applications, activer la connexion au lancement, utiliser un pont ou consulter les journaux. Une fois connecté, ouvre **Circuits par application** pour voir les relais employés par une application ayant émis du TCP. Le renouvellement lui attribue une nouvelle identité SOCKS pour ses futures connexions. Android peut regrouper plusieurs paquets sous un UID. Les flux sans propriétaire identifiable restent isolés et sans attribution. **Circuits actifs** donne aussi les volumes reçus et envoyés par Tor. La vignette **Kalan · Tor** est disponible dans les réglages rapides Android. Les changements de périmètre et de pont se font entre deux connexions. Le blocage sans VPN se règle dans Android. Le VPN transporte le TCP et la résolution DNS. Les autres connexions UDP sont bloquées pour les applications protégées.
 
+## Apparence et mesures GPS
+
+Le bouton **Thème de Kalan** se trouve en haut des deux écrans. Choisis **Système**, **Clair** ou **Sombre**. Sur Android, le même panneau permet de choisir l’icône Kalan, Atlas, Nuit ou Relief. Le style Plan, Nuit ou Aérien du fond de carte se règle séparément.
+
+Dans **Options de localisation → Mesure simulée**, indique une précision horizontale et, si nécessaire, une altitude en mètres. Effacer l’altitude retire cette valeur de la configuration. Le point bleu affiche les valeurs renvoyées par Android ou par le navigateur Kalan. En lecture de trajet sur Android, le cap suit le segment parcouru.
+
+Dans **VPN Tor → Configurer le VPN**, la liste des applications peut être filtrée par navigateur ou par sélection. Tu peux activer une confirmation avant renouvellement. **Circuits par application → Actualiser les relais et le trafic** affiche les octets TCP envoyés et reçus pour cette application pendant la session. Les applications partageant un UID partagent aussi ce compteur.
+
+Les fonctions observées, les différences entre les plateformes et les limites de vérification sont détaillées dans [la comparaison des deux applications Android](docs/Applications-de-reference.md).
+
 ## Windows
 
 1. Décompresse `Kalan-Windows-x64.zip` et lance `Kalan.exe` en gardant le dossier Tor à côté. Microsoft Edge WebView2 est requis.

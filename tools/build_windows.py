@@ -39,6 +39,9 @@ def main():
     for src in [ROOT / "LICENSE", ROOT / "README.md", ROOT / "assets/licenses/Leaflet.txt", ROOT / "assets/licenses/Geo.txt", ROOT / "assets/licenses/MapLibre.txt", ROOT / "assets/licenses/MapLibreLeaflet.txt", ROOT / "assets/licenses/OpenFreeMap.txt"]:
         shutil.copy2(src, folder / src.name)
         files.append(src.name)
+    comparison = "docs/Applications-de-reference.md"
+    shutil.copy2(ROOT / comparison, folder / comparison)
+    files.append(comparison)
     dest = ROOT / "build/Kalan-Windows-x64.zip"
     with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as archive:
         for name in files:

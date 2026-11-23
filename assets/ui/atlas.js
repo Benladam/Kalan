@@ -1,6 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const paths = {
+  theme:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0 M12 4v16 M12 7a5 5 0 0 1 0 10',
   map:'M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2z M9 3v15 M15 6v15',
   pin:'M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0z M14.2 10a2.2 2.2 0 1 1-4.4 0 2.2 2.2 0 1 1 4.4 0',
   cross:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0 M12 2v4 M12 18v4 M2 12h4 M18 12h4 M13 12a1 1 0 1 1-2 0 1 1 0 1 1 2 0',
@@ -50,7 +51,7 @@ function showReading(s){
   accuracyRing.setLatLng(pos).setRadius(Math.max(0,fix.accuracy||0)).addTo(map);
   blueDot.setLatLng(pos).addTo(map);
   const source=window.desktopKalan?(s.gps?'navigateur Kalan':'Windows'):(fix.mock?'position simulée reçue':'position Android reçue');
-  label.textContent='Point bleu · '+source+' · '+fix.lat.toFixed(5)+'°, '+fix.lon.toFixed(5)+'°'+(fix.accuracy?' · ± '+Math.round(fix.accuracy)+' m':'');
+  label.textContent='Point bleu · '+source+' · '+fix.lat.toFixed(5)+'°, '+fix.lon.toFixed(5)+'°'+(fix.accuracy?' · ± '+Math.round(fix.accuracy)+' m':'')+(Number.isFinite(fix.altitude)?' · altitude '+Math.round(fix.altitude)+' m':'');
   if(centerOnReading){map.panTo(pos);centerOnReading=false;}
 }
 window.browserReading=fix=>{browserFix=fix;if(state)showReading(state);};
@@ -61,7 +62,7 @@ $('myPosition').onclick=()=>{
   if(desktopWatch===null && navigator.geolocation){
     desktopWatch=navigator.geolocation.watchPosition(p=>{
       clearTimeout(computerTimer);desktopError='';
-      computerFix={lat:p.coords.latitude,lon:p.coords.longitude,accuracy:p.coords.accuracy};
+      computerFix={lat:p.coords.latitude,lon:p.coords.longitude,accuracy:p.coords.accuracy,altitude:p.coords.altitude};
       computerTimer=setTimeout(()=>{computerFix=null;showReading(state);},30000);
       showReading(state);
     },()=>{
@@ -159,6 +160,7 @@ $('manualPanel').onsubmit=e=>{
   if(!Number.isFinite(a)||!Number.isFinite(b)||Math.abs(a)>90||Math.abs(b)>180){$('invalid').hidden=false;return;}
   follow=true; Kalan.point(a,b); map.panTo([a,b],{animate:false}); $('sheet').close();
 };
+$('themeButton').onclick=()=>openPanel('themePanel','Thème de Kalan');
 $('styles').onclick=()=>openPanel('stylePanel','Style de carte');
 $('options').onclick=()=>openPanel('optionPanel','Localisation');
 $('close').onclick=()=>$('sheet').close();

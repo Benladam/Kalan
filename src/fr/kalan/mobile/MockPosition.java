@@ -46,6 +46,11 @@ public final class MockPosition extends Service {
         double[] next=Core.advance(AtlasPoint.lat,AtlasPoint.lon,target.getDouble(0),target.getDouble(1),(now-lastTick)/1000.0,AtlasPoint.speed);
         lastTick=now;
         if(next==null)throw new IllegalArgumentException("Étape invalide");
+        if (next[0] != AtlasPoint.lat || next[1] != AtlasPoint.lon) {
+            float[] leg = new float[2];
+            Location.distanceBetween(AtlasPoint.lat, AtlasPoint.lon, next[0], next[1], leg);
+            AtlasPoint.bearing = (leg[1] + 360f) % 360f;
+        }
         AtlasPoint.lat=next[0];AtlasPoint.lon=next[1];AtlasPoint.motionSpeed=AtlasPoint.speed;AtlasPoint.motionTime=now;
         if(next[2]==1 && ++waypoint==route.length()){route=null;AtlasPoint.motionSpeed=0;AtlasPoint.save();}
         Session.refresh(this);
@@ -56,7 +61,8 @@ public final class MockPosition extends Service {
             Location fix = new Location(provider);
             fix.setLatitude(AtlasPoint.lat);
             fix.setLongitude(AtlasPoint.lon);
-            fix.setAccuracy(5f);
+            fix.setAccuracy(AtlasPoint.accuracy);
+            if (AtlasPoint.altitude != null) fix.setAltitude(AtlasPoint.altitude);
             float speed = SystemClock.elapsedRealtime() - AtlasPoint.motionTime < 400 ? AtlasPoint.motionSpeed : 0;
             fix.setSpeed(speed);
             if (speed > 0) fix.setBearing(AtlasPoint.bearing);

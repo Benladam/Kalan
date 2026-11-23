@@ -7,6 +7,8 @@ final class AtlasPoint {
     private static SharedPreferences prefs;
     static double lat, lon;
     static int speed;
+    static Double altitude;
+    static float accuracy;
     static String style;
     static int zoom;
     static float motionSpeed, bearing;
@@ -21,6 +23,10 @@ final class AtlasPoint {
         zoom = prefs.getInt("zoom", 14);
         style = prefs.getString("style", "plan");
         speed = prefs.getInt("speed", 2);
+        double height = read("altitude", Double.NaN);
+        altitude = Double.isFinite(height) && height >= -12000 && height <= 100000 ? height : null;
+        accuracy = prefs.getFloat("accuracy", 5f);
+        if (!Float.isFinite(accuracy) || accuracy < 1 || accuracy > 10000) accuracy = 5f;
     }
 
     private static double read(String key, double fallback) {
@@ -31,6 +37,7 @@ final class AtlasPoint {
     static void save() {
         if (prefs == null) return;
         prefs.edit().putString("lat", Double.toString(lat)).putString("lon", Double.toString(lon))
+            .putString("altitude", altitude == null ? null : altitude.toString()).putFloat("accuracy", accuracy)
             .putInt("speed", speed).putInt("zoom", zoom).putString("style", style).apply();
     }
 

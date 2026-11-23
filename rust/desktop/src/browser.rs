@@ -12,15 +12,32 @@ use wry::{
     WebViewExtWindows,
 };
 
+#[derive(Clone, Copy)]
+pub struct Measurement {
+    pub accuracy: f64,
+    pub altitude: Option<f64>,
+}
+
 pub struct Browser {
     pub view: WebView,
     pub window: Window,
     _context: WebContext,
 }
-pub fn apply_position(view: &WebView, p: Option<Point>) -> Result<(), Box<dyn Error>> {
+pub fn apply_position(
+    view: &WebView,
+    p: Option<Point>,
+    measurement: Measurement,
+) -> Result<(), Box<dyn Error>> {
     let core = unsafe { view.controller().CoreWebView2()? };
     let data = match p {
-        Some(loc) => json!({"latitude":loc.lat,"longitude":loc.lon,"accuracy":5}),
+        Some(loc) => {
+            let mut fix =
+                json!({"latitude":loc.lat,"longitude":loc.lon,"accuracy":measurement.accuracy});
+            if let Some(height) = measurement.altitude {
+                fix["altitude"] = json!(height);
+            }
+            fix
+        }
         None => json!({}),
     };
     CallDevToolsProtocolMethodCompletedHandler::wait_for_async_operation(
@@ -75,7 +92,7 @@ pub fn observed(view: &WebView) -> Option<serde_json::Value> {
         if (!globalThis.pending) {
             globalThis.pending = true;
             navigator.geolocation.getCurrentPosition(p => {
-                globalThis.fix = {lat:p.coords.latitude,lon:p.coords.longitude,accuracy:p.coords.accuracy,time:p.timestamp};
+                globalThis.fix = {lat:p.coords.latitude,lon:p.coords.longitude,accuracy:p.coords.accuracy,altitude:p.coords.altitude,time:p.timestamp};
                 globalThis.pending = false;
             }, () => { delete globalThis.fix; globalThis.pending=false; }, {maximumAge:0,timeout:2500});
         }
@@ -92,6 +109,7 @@ impl Browser {
         profile: &Path,
         port: u16,
         point: Option<Point>,
+        measurement: Measurement,
         address: &str,
     ) -> Result<Self, Box<dyn Error>> {
         if !address.starts_with("https://") {
@@ -110,7 +128,7 @@ impl Browser {
                 url == "about:blank" || url.starts_with("https://") || url.starts_with("http://")
             })
             .build(&window)?;
-        apply_position(&view, point)?;
+        apply_position(&view, point, measurement)?;
         view.load_url(address)?;
         Ok(Self {
             view,
