@@ -1,0 +1,35 @@
+name: Tester le profil Kalan sur Android virtuel
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer les outils Android et Rust
+        run: |
+          rustup target add aarch64-linux-android x86_64-linux-android
+          sdkmanager "ndk;27.2.12479018" "platforms;android-35" "build-tools;35.0.0" "system-images;android-35;google_apis;x86_64"
+      - name: Construire l’APK
+        run: python3 build.py --ndk "$ANDROID_HOME/ndk/27.2.12479018"
+      - name: Démarrer un téléphone virtuel neuf
+        run: |
+          sudo chmod a+rw /dev/kvm
+          echo no | avdmanager create avd --name KalanCheck --package "system-images;android-35;google_apis;x86_64" --device pixel_6
+          nohup "$ANDROID_HOME/emulator/emulator" -avd KalanCheck -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 < /dev/null &
+          timeout 300 sh -c 'adb wait-for-device; until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb install build/Kalan.apk
+          adb shell pm grant fr.kalan.mobile android.permission.ACCESS_COARSE_LOCATION
+          adb shell pm grant fr.kalan.mobile android.permission.ACCESS_FINE_LOCATION
+          adb shell appops set fr.kalan.mobile android:mock_location allow
+      - name: Vérifier le profil exporté et le GPS Android
+        run: python3 tools/test_android_profile.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: profil-android
+          path: profil-android.json
+          retention-days: 1
