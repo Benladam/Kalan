@@ -58,6 +58,20 @@ fn file(path: &str) -> Option<Page> {
     })
 }
 fn tile(path: &str, cache: &Path, route: i32) -> Option<Page> {
+    if let Some(query) = path.strip_prefix("/places?") {
+        let url = kalan_core::route::place_url(query)?;
+        return Some(response(
+            "application/json",
+            fetch(&url, "application/json", route)?,
+        ));
+    }
+    if path.starts_with("/routing/") {
+        let url = kalan_core::route::directions_url(path)?;
+        return Some(response(
+            "application/json",
+            fetch(&url, "application/json", route)?,
+        ));
+    }
     let parts: Vec<_> = path.strip_prefix("/tiles/")?.split('/').collect();
     let (url, mime) = match parts.as_slice() {
         ["planet"] => (
@@ -100,6 +114,11 @@ fn tile(path: &str, cache: &Path, route: i32) -> Option<Page> {
             return Some(response(mime, bytes));
         }
     }
+    let bytes = fetch(&url, mime, route)?;
+    let _ = std::fs::write(local, &bytes);
+    Some(response(mime, bytes))
+}
+fn fetch(url: &str, mime: &str, route: i32) -> Option<Vec<u8>> {
     if route == 0 {
         return None;
     }
@@ -109,7 +128,7 @@ fn tile(path: &str, cache: &Path, route: i32) -> Option<Page> {
     if route > 0 {
         builder = builder.proxy(ureq::Proxy::new(format!("http://127.0.0.1:{route}")).ok()?);
     }
-    let resp = builder.build().get(&url).call().ok()?;
+    let resp = builder.build().get(url).call().ok()?;
     if resp.content_type() != mime {
         return None;
     }
@@ -121,8 +140,7 @@ fn tile(path: &str, cache: &Path, route: i32) -> Option<Page> {
     if bytes.len() > 12_000_000 {
         return None;
     }
-    let _ = std::fs::write(local, &bytes);
-    Some(response(mime, bytes))
+    Some(bytes)
 }
 pub fn build(
     window: &Window,
@@ -135,7 +153,12 @@ pub fn build(
     WebViewBuilder::new_with_web_context(context)
         .with_initialization_script(BRIDGE)
         .with_asynchronous_custom_protocol("kalan".into(), move |_, req, reply| {
-            let path = req.uri().path().to_owned();
+            let path = if req.uri().path() == "/places" {
+                req.uri().path_and_query().map(|v| v.as_str()).unwrap_or("")
+            } else {
+                req.uri().path()
+            }
+            .to_owned();
             if let Some(page) = file(&path) {
                 reply.respond(page);
                 return;

@@ -19,7 +19,7 @@ impl Point {
         if ![east, north, seconds, speed].iter().all(|n| n.is_finite()) {
             return self;
         }
-        let length = speed.clamp(0., 20.) * seconds.clamp(0., 0.3) / east.hypot(north).max(1.);
+        let length = speed.clamp(0., 80.) * seconds.clamp(0., 0.3) / east.hypot(north).max(1.);
         let lat = (self.lat + north * length / 111320.).clamp(-85.0511, 85.0511);
         let lon = self.lon + east * length / (111320. * lat.to_radians().cos());
         Self {
@@ -60,6 +60,7 @@ pub struct Plan {
     pub target: String,
     pub matched: Option<usize>,
     pub choices: Vec<Choice>,
+    pub countries: std::collections::BTreeMap<String, usize>,
     pub published: String,
 }
 pub fn catalog() -> Result<&'static Catalog, &'static str> {
@@ -135,6 +136,7 @@ impl Catalog {
         }
         let mut matched = None;
         let mut choices = Vec::new();
+        let mut countries = std::collections::BTreeMap::new();
         for (id, g) in self.0.groups.iter().enumerate() {
             let km = p.km(g.2, g.3);
             if best < 25.
@@ -146,6 +148,9 @@ impl Catalog {
                 })
             {
                 matched = Some(id)
+            }
+            if let Some(id) = Self::country_id(&g.0) {
+                countries.insert(g.0.clone(), id);
             }
             choices.push(Choice {
                 id,
@@ -163,10 +168,32 @@ impl Catalog {
             target,
             matched,
             choices,
+            countries,
             published: self.0.published.clone(),
         }
     }
+    // Country identifiers use a separate range and stay stable across catalog updates.
+    fn country_id(code: &str) -> Option<usize> {
+        let b = code.as_bytes();
+        if b.len() != 2 || !b.iter().all(u8::is_ascii_uppercase) {
+            return None;
+        }
+        Some(100_000 + usize::from(b[0] - b'A') * 26 + usize::from(b[1] - b'A'))
+    }
     pub fn exits(&self, id: usize) -> Option<String> {
+        if id >= 100_000 {
+            let relays: std::collections::BTreeSet<_> = self
+                .0
+                .groups
+                .iter()
+                .filter(|g| Self::country_id(&g.0) == Some(id))
+                .flat_map(|g| &g.4)
+                .filter(|n| n.0.len() == 40 && n.0.bytes().all(|b| b.is_ascii_hexdigit()))
+                .map(|n| format!("${}", n.0))
+                .collect();
+            return (!relays.is_empty())
+                .then(|| relays.into_iter().take(128).collect::<Vec<_>>().join(","));
+        }
         let g = self.0.groups.get(id)?;
         let ids: Vec<_> =
             g.4.iter()
@@ -176,6 +203,14 @@ impl Catalog {
         (!ids.is_empty()).then(|| ids.join(","))
     }
     pub fn label(&self, id: usize) -> Option<String> {
+        if id >= 100_000 {
+            return self
+                .0
+                .groups
+                .iter()
+                .find(|g| Self::country_id(&g.0) == Some(id))
+                .map(|g| format!("Pays {}", g.0));
+        }
         self.0.groups.get(id).map(|g| format!("{} · {}", g.1, g.0))
     }
     pub fn observed(&self, ip: &str) -> Option<String> {
@@ -189,6 +224,15 @@ impl Catalog {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn country_exit_uses_catalogued_relays() {
+        let db = catalog().unwrap();
+        let id = Catalog::country_id("FR").unwrap();
+        assert_eq!(db.label(id).as_deref(), Some("Pays FR"));
+        let exits = db.exits(id).unwrap();
+        assert!(exits.starts_with('$') && exits.len() < 6000);
+        assert!(db.exits(usize::MAX).is_none());
+    }
     #[test]
     fn movement() {
         let p = Point::new(0., 179.99999).unwrap();

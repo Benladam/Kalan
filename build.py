@@ -11,11 +11,10 @@ import urllib.request
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
-MAVEN = "https://repo.maven.apache.org/maven2/com/zaneschepke/hevtunnel/1.0.1/"
+from tools.build_tunnel import build_tunnel
 GUARDIAN = "https://raw.githubusercontent.com/guardianproject/gpmaven/master/info/guardianproject/tor-android/0.4.9.17/"
 LIBRARIES = [
     ("tor.aar", GUARDIAN + "tor-android-0.4.9.17.aar", "6348724ccd8194baa364fd065f083e534c4ce2ede4af45414bbd755cfdb4512d", "libtor.so"),
-    ("hev.aar", MAVEN + "hevtunnel-1.0.1.aar", "8d0843c73155c0c67ef53e05b1fe0bb3140483763340108f8a599a19eeb34613", "libhev-socks5-tunnel.so"),
 ]
 
 
@@ -53,6 +52,7 @@ def main():
         env["CARGO_TARGET_DIR"] = str(ROOT / "target")
         subprocess.run(["cargo", "build", "--locked", "--release", "-p", "kalan-android", "--target", target], cwd=ROOT, env=env, check=True)
         rust_libs[abi] = ROOT / "target" / target / "release/libkalan_android.so"
+    tunnel_libs = build_tunnel(args.cache.resolve(),args.ndk.resolve())
     suffix = ".exe" if os.name == "nt" else ""
     tools = args.tools.resolve()
     platform = args.platform.resolve()
@@ -91,6 +91,7 @@ def main():
             archive.write(dex / "classes.dex", "classes.dex")
             for abi, native in rust_libs.items():
                 archive.write(native, f"lib/{abi}/libkalan_android.so")
+                archive.write(tunnel_libs / abi / "libhev-socks5-tunnel.so", f"lib/{abi}/libhev-socks5-tunnel.so")
             for abi, arch, sha in (
                 ("arm64-v8a", "aarch64", "0091927b9fd72992a88021d55416b23a8380dc39a70c4b73a2cca9ee6a3dbcec"),
                 ("x86_64", "x86_64", "cdb1b567ffe8f93ed21b5a8ca3cc72571387e8cf16055ce76084bb81ddc56674"),

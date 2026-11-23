@@ -150,3 +150,17 @@ pub extern "system" fn Java_fr_kalan_mobile_Core_advance(
     }
     a.into_raw()
 }
+
+#[no_mangle]
+pub extern "system" fn Java_fr_kalan_mobile_Core_directions(
+    mut env: JNIEnv,
+    _: JClass,
+    path: JString,
+) -> jstring {
+    let path: String = env.get_string(&path).map(Into::into).unwrap_or_default();
+    let url = match path.strip_prefix("/places?") {
+        Some(query) => kalan_core::route::place_url(query),
+        None => kalan_core::route::directions_url(&path),
+    };
+    string(&env, url.unwrap_or_default())
+}

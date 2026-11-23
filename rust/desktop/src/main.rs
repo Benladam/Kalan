@@ -77,7 +77,7 @@ impl App {
                 .into(),
             speed: val["speed"]
                 .as_i64()
-                .filter(|s| [2, 6, 20].contains(s))
+                .filter(|s| (1..=80).contains(s))
                 .unwrap_or(2) as i32,
             zoom: val["zoom"].as_i64().unwrap_or(14).clamp(2, 19) as i32,
             tab: "atlas".into(),
@@ -96,7 +96,7 @@ impl App {
         let _=fs::write(self.state.join("position.json"),json!({"lat":self.point.lat,"lon":self.point.lon,"style":self.style,"speed":self.speed,"zoom":self.zoom,"bridge":self.bridge,"custom":self.custom}).to_string());
     }
     fn render(&self, ui: &WebView) {
-        let state = json!({"lat":self.point.lat,"lon":self.point.lon,"style":self.style,"speed":self.speed,"zoom":self.zoom,"tab":self.tab,"gps":self.gps,"position":"Position réelle","vpn":self.tunnel.is_some(),"floating":false,"route":self.route.load(Ordering::Acquire).signum(),"network":self.network,"exit":self.exit,"bridge":self.bridge,"custom":self.custom,"following":!self.path.is_empty()});
+        let state = json!({"lat":self.point.lat,"lon":self.point.lon,"style":self.style,"speed":self.speed,"zoom":self.zoom,"tab":self.tab,"gps":self.gps,"position":"Position réelle","vpn":self.tunnel.is_some(),"floating":false,"browserOpen":self.browser.is_some(),"route":self.route.load(Ordering::Acquire).signum(),"network":self.network,"exit":self.exit,"bridge":self.bridge,"custom":self.custom,"following":!self.path.is_empty()});
         let _ = ui.evaluate_script(&format!("window.updateKalan?.({state})"));
     }
     fn stop(&mut self) {
@@ -147,11 +147,19 @@ impl App {
     ) -> Result<()> {
         let number = |i: usize| args[i].as_f64().ok_or("Nombre manquant");
         match args[0].as_str().unwrap_or("") {
+            "readBrowser" => {
+                let fix = self
+                    .browser
+                    .as_ref()
+                    .filter(|_| self.gps)
+                    .and_then(|b| browser::observed(&b.view));
+                ui.evaluate_script(&format!("window.browserReading({})", json!(fix)))?;
+            }
             "ready" => {}
             "page" => self.tab = if args[1] == "vpn" { "vpn" } else { "atlas" }.into(),
             "save" => self.save(),
             "speed" => {
-                if let Some(n) = args[1].as_i64().filter(|n| [2, 6, 20].contains(n)) {
+                if let Some(n) = args[1].as_i64().filter(|n| (1..=80).contains(n)) {
                     self.speed = n as i32;
                     self.save()
                 }
@@ -252,12 +260,18 @@ impl App {
                     self.locate()?;
                 }
                 "vpn" => self.stop(),
-                "google" | "osm" | "ign" | "torHelp" => {
+                "google" | "osm" | "ign" | "torHelp" | "bridgeDirectory" | "report"
+                | "licenses" => {
                     let address = match args[1].as_str() {
                         Some("google") => format!(
                             "https://www.google.com/maps/search/?api=1&query={:.7}%2C{:.7}",
                             self.point.lat, self.point.lon
                         ),
+                        Some("bridgeDirectory") => "https://bridges.torproject.org/".into(),
+                        Some("licenses") => {
+                            "https://github.com/Benladam/Kalan/tree/main/assets/licenses".into()
+                        }
+                        Some("report") => "https://github.com/Benladam/Kalan/issues".into(),
                         Some("osm") => "https://www.openstreetmap.org/copyright".into(),
                         _ => {
                             if args[1] == "torHelp" {
@@ -354,6 +368,7 @@ fn run() -> Result<()> {
                     .is_some_and(|b| b.window.id() == window_id)
                 {
                     app.browser = None;
+                    app.render(&ui);
                 }
             }
             Event::UserEvent(msg) => {

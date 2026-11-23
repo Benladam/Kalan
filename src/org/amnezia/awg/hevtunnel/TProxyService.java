@@ -4,7 +4,11 @@ package org.amnezia.awg.hevtunnel;
 public final class TProxyService {
     static { System.loadLibrary("hev-socks5-tunnel"); }
     private TProxyService() {}
-    public static native void TProxyStartService(String configuration, int tunFd);
-    public static native void TProxyStopService();
+    public static String isolationToken(String src,int sport,String dst,int dport) {
+        return fr.kalan.mobile.FlowOwners.token(src,sport,dst,dport);
+    }
+    public static native boolean TProxyIsRunning();
+    public static native boolean TProxyStartService(String configuration, int tunFd);
+    public static native boolean TProxyStopService();
     public static native long[] TProxyGetStats();
 }

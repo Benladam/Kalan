@@ -14,6 +14,7 @@ import java.util.Locale;
 
 public final class Dashboard extends Activity {
     private WebView web;
+    private ObservedPosition observed;
     private boolean ready, visible, awaitingOverlay;
     private String tab = "atlas";
     private int selectedExit = -1;
@@ -25,8 +26,10 @@ public final class Dashboard extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         AtlasPoint.load(this);
+        observed = new ObservedPosition(this, this::render);
         autoPending = state == null && VpnOptions.prefs(this).getBoolean("auto", false);
         if (state != null) { tab = state.getString("tab", "atlas"); selectedExit = state.getInt("exit", -1); }
+        if ("fr.kalan.mobile.OPEN_VPN".equals(getIntent().getAction())) tab="vpn";
         web = new WebView(this);
         int paper = 0xfffaf9f5;
         web.setBackgroundColor(paper);
@@ -57,12 +60,14 @@ public final class Dashboard extends Activity {
         if (!ready || web == null) return;
         JSONObject s = new JSONObject();
         try {
+            s.put("observed", observed.reading()).put("locationAllowed", observed.permitted());
             s.put("lat", AtlasPoint.lat).put("lon", AtlasPoint.lon).put("speed", AtlasPoint.speed)
                 .put("style", AtlasPoint.style).put("zoom", AtlasPoint.zoom).put("tab", tab)
                 .put("gps", Session.gps).put("position", Session.position).put("vpn", Session.vpn)
                 .put("network", Session.network).put("route", Integer.signum(TorTunnel.mapRoute))
                 .put("floating", MockPosition.floatingEnabled()).put("exit", TorTunnel.exitInfo);
             SharedPreferences cfg=VpnOptions.prefs(this);
+            s.put("atlasIcon",getPackageManager().getComponentEnabledSetting(new ComponentName(this,getPackageName()+".AtlasLauncher")) == android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED);
             s.put("bridge",cfg.getString("bridge","direct")).put("custom",cfg.getString("custom",""))
                 .put("auto",cfg.getBoolean("auto",false)).put("selectedOnly",cfg.getBoolean("selectedOnly",false)).put("appCount",VpnOptions.count(this));
             s.put("verbose",cfg.getBoolean("verbose",false)).put("providers",cfg.getString("providers","both")).put("following",MockPosition.following());
@@ -88,9 +93,25 @@ public final class Dashboard extends Activity {
         if (consent == null) startTunnel();
         else startActivityForResult(consent, 10);
     }
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if ("fr.kalan.mobile.OPEN_VPN".equals(intent.getAction())) {tab="vpn";render();}
+    }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if(request==19 && result==RESULT_OK && data!=null){
+            java.util.ArrayList<String> words=data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
+            if(words!=null && !words.isEmpty() && web!=null)web.evaluateJavascript("window.dictatedPlace("+JSONObject.quote(words.get(0))+")",null);
+        }
         if (request == 10 && result == RESULT_OK) startTunnel();
+    }
+    @Override public void onRequestPermissionsResult(int request, String[] names, int[] results) {
+        super.onRequestPermissionsResult(request, names, results);
+        if (request == 17 && visible) {
+            observed.start();
+            render();
+            if (!observed.permitted()) message("Pour afficher le point bleu, autorise la localisation dans les réglages de Kalan.");
+        }
     }
     private void startTunnel() { startForegroundService(new Intent(this, TorTunnel.class).putExtra("exit", selectedExit)); }
 
@@ -109,6 +130,14 @@ public final class Dashboard extends Activity {
                 VpnOptions.prefs(Dashboard.this).edit().putString("providers",mode).apply();
             render();
         });}
+        @JavascriptInterface public boolean privateDns(){
+            android.net.ConnectivityManager cm=getSystemService(android.net.ConnectivityManager.class);
+            for(android.net.Network network:cm.getAllNetworks()){
+                android.net.LinkProperties lp=cm.getLinkProperties(network);
+                if(lp!=null && lp.getPrivateDnsServerName()!=null)return true;
+            }
+            return false;
+        }
         @JavascriptInterface public String logs(){return TorTunnel.logs();}
         @JavascriptInterface public void copyLogs(){runOnUiThread(()->getSystemService(android.content.ClipboardManager.class)
             .setPrimaryClip(ClipData.newPlainText("Kalan · Tor",TorTunnel.logs())));}
@@ -140,10 +169,24 @@ public final class Dashboard extends Activity {
         @JavascriptInterface public void autoConnect(boolean enabled){runOnUiThread(()->{
             VpnOptions.prefs(Dashboard.this).edit().putBoolean("auto",enabled).apply();render();
         });}
+        @JavascriptInterface public String circuitApps() {
+            try{return FlowOwners.apps(Dashboard.this).toString();}catch(JSONException e){return "[]";}
+        }
+        @JavascriptInterface public void appCircuit(int uid,boolean renew){
+            String token=FlowOwners.current(uid);
+            if(token==null || TorTunnel.mapRoute<=0)return;
+            String result;
+            try {
+                result=renew?(FlowOwners.renew(uid)?"Nouveau circuit demandé pour les prochaines connexions.":"Application inactive."):
+                    VpnOptions.control(Dashboard.this,false,token);
+            }catch(Exception e){result="Contrôleur de circuits indisponible.";}
+            String text=JSONObject.quote(result);
+            runOnUiThread(()->{if(visible && web!=null)web.evaluateJavascript("window.appCircuitResult("+uid+","+text+")",null);});
+        }
         @JavascriptInterface public void circuits(boolean renew){
             if(TorTunnel.mapRoute<=0)return;
             String result;
-            try{result=VpnOptions.control(Dashboard.this,renew);}catch(Exception e){result="Contrôleur de circuits indisponible.";}
+            try{result=VpnOptions.control(Dashboard.this,renew,null);}catch(Exception e){result="Contrôleur de circuits indisponible.";}
             String js="window.showCircuits("+JSONObject.quote(result)+")";
             runOnUiThread(()->{if(visible && web!=null)web.evaluateJavascript(js,null);});
         }
@@ -169,7 +212,7 @@ public final class Dashboard extends Activity {
         }
         @JavascriptInterface public void save() { runOnUiThread(AtlasPoint::save); }
         @JavascriptInterface public void speed(int speed) { runOnUiThread(() -> {
-            if (speed == 2 || speed == 6 || speed == 20) { AtlasPoint.speed = speed; AtlasPoint.save(); render(); }
+            if (speed >= 1 && speed <= 80) { AtlasPoint.speed = speed; AtlasPoint.save(); render(); }
         }); }
         @JavascriptInterface public void style(String style) { runOnUiThread(() -> {
             if ("plan".equals(style) || "night".equals(style) || "aerial".equals(style)) {
@@ -186,6 +229,35 @@ public final class Dashboard extends Activity {
                 case "gps":
                     if (Session.gps) stopService(new Intent(Dashboard.this, MockPosition.class));
                     else startForegroundService(new Intent(Dashboard.this, MockPosition.class));
+                    break;
+                case "appearance":
+                    android.content.pm.PackageManager pm=getPackageManager();
+                    ComponentName normal=new ComponentName(Dashboard.this,getPackageName()+".Launcher");
+                    ComponentName atlas=new ComponentName(Dashboard.this,getPackageName()+".AtlasLauncher");
+                    boolean atlasActive=pm.getComponentEnabledSetting(atlas)==android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
+                    pm.setComponentEnabledSetting(atlasActive?normal:atlas,1,android.content.pm.PackageManager.DONT_KILL_APP);
+                    pm.setComponentEnabledSetting(atlasActive?atlas:normal,2,android.content.pm.PackageManager.DONT_KILL_APP);
+                    render(); break;
+                case "bridgeDirectory": open("https://bridges.torproject.org/", null); break;
+                case "voice":
+                    Intent speech=new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                    speech.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                    speech.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,"fr-FR");
+                    try{startActivityForResult(speech,19);}catch(ActivityNotFoundException e){message("La dictée vocale est indisponible sur cet appareil.");}
+                    break;
+                case "notifications":
+                    if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+                        requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},18);
+                    else startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));
+                    break;
+                case "battery":
+                    startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));break;
+                case "licenses": open("https://github.com/Benladam/Kalan/tree/main/assets/licenses",null); break;
+                case "report": open("https://github.com/Benladam/Kalan/issues", null); break;
+                case "observe":
+                    if (observed.permitted()) { observed.start(); render(); }
+                    else requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,
+                        android.Manifest.permission.ACCESS_COARSE_LOCATION}, 17);
                     break;
                 case "developer":
                     try { startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)); }
@@ -231,6 +303,7 @@ public final class Dashboard extends Activity {
         super.onResume();
         visible = true;
         web.onResume();
+        observed.start();
         if (awaitingOverlay) {
             awaitingOverlay = false;
             if (Settings.canDrawOverlays(this) && Session.gps && !MockPosition.floatingEnabled()) MockPosition.toggleFloating();
@@ -240,6 +313,7 @@ public final class Dashboard extends Activity {
     }
     @Override protected void onPause() {
         visible = false;
+        observed.stop();
         if (ready) web.evaluateJavascript("window.releaseStick()", null);
         AtlasPoint.save();
         web.onPause();

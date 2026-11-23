@@ -2,6 +2,7 @@ package fr.kalan.mobile;
 
 final class Core {
     static { System.loadLibrary("kalan_android"); }
+    static native String directions(String path);
     static native String plan(double lat, double lon);
     static native String exits(int group);
     static native String label(int group);

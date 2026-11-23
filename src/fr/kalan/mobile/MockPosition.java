@@ -11,6 +11,7 @@ public final class MockPosition extends Service {
     private final ArrayList<String> owned = new ArrayList<>();
     private LocationManager manager;
     private static MockPosition active;
+    static long lastRemovalNanos;
     private FloatingStick floating;
     private org.json.JSONArray route;
     private int waypoint;
@@ -136,6 +137,7 @@ public final class MockPosition extends Service {
         for (String name : owned) {
             try { manager.removeTestProvider(name); } catch (RuntimeException ignored) { }
         }
+        if (!owned.isEmpty()) lastRemovalNanos=SystemClock.elapsedRealtimeNanos();
         Session.gps = false;
         Session.position = finalStatus;
         Session.refresh(this);

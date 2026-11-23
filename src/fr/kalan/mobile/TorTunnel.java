@@ -74,7 +74,7 @@ public final class TorTunnel extends VpnService {
             if (id >= 0 && !intent.hasExtra("exit") && !Core.label(id).equals(VpnOptions.prefs(this).getString("lastCity","")))
                 throw new IOException("Catalogue modifié. Choisis à nouveau la ville.");
             java.util.List<String> command = new java.util.ArrayList<>(java.util.Arrays.asList(binary.toString(), "--ignore-missing-torrc", "-f", new File(data, "torrc").toString(),
-                "--DataDirectory", data.toString(), "--SocksPort", "127.0.0.1:" + port,
+                "--DataDirectory", data.toString(), "--SocksPort", "127.0.0.1:" + port + " IsolateSOCKSAuth",
                 "--HTTPTunnelPort", "127.0.0.1:" + httpPort,
                 "--ClientOnly", "1", "--SafeLogging","1","--Log", VpnOptions.prefs(this).getBoolean("verbose",false)?"info stdout":"notice stdout", "--__OwningControllerProcess",
                 String.valueOf(android.os.Process.myPid())));
@@ -133,7 +133,10 @@ public final class TorTunnel extends VpnService {
         if (run != generation || bridge || tun == null) return;
         if (progress < 100) { status("Connexion à Tor · " + progress + " %"); return; }
         try {
-            TProxyService.TProxyStartService(config.toString(), tun.getFd());
+            FlowOwners.start(this);
+            if (!TProxyService.TProxyStartService(config.toString(), tun.getFd())) {
+                FlowOwners.stop(); status("Tunnel indisponible · trafic bloqué"); return;
+            }
             bridge = true;
             mapRoute = httpPort;
             status("Tor connecté");
@@ -147,6 +150,7 @@ public final class TorTunnel extends VpnService {
         if (bridge) {
             TProxyService.TProxyStopService();
             bridge = false;
+            FlowOwners.stop();
         }
     }
 

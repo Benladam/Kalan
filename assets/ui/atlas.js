@@ -26,6 +26,54 @@ function init(s) {
   map.on('zoomend',()=>Kalan.zoom(map.getZoom()));
   if(window.ResizeObserver) new ResizeObserver(()=>map.invalidateSize({pan:false})).observe($('map'));
 }
+let blueDot, accuracyRing, centerOnReading=false, desktopWatch=null, computerFix=null, browserFix=null;
+let computerTimer, desktopError='';
+function chooseReading(s){
+  if(!window.desktopKalan)return s.observed;
+  if(s.gps)return s.browserOpen && browserFix && Date.now()-browserFix.time<5000 ? browserFix : null;
+  return computerFix;
+}
+function showReading(s){
+  const fix=chooseReading(s);
+  const label=$('readingStatus');
+  if(!fix || !Number.isFinite(fix.lat) || !Number.isFinite(fix.lon)){
+    blueDot?.remove();accuracyRing?.remove();
+    label.textContent=window.desktopKalan && s.gps?'Point bleu en attente de la position du navigateur Kalan.':
+      desktopError || (s.locationAllowed?'Point bleu en attente d’une position récente.':'Utilise le bouton bleu pour afficher ta position.');
+    return;
+  }
+  const pos=[fix.lat,fix.lon];
+  if(!blueDot){
+    accuracyRing=L.circle(pos,{weight:1,color:'#165cbd',fillOpacity:.09,interactive:false});
+    blueDot=L.circleMarker(pos,{pane:'tooltipPane',radius:7,color:'#fff',weight:3,fillColor:'#1675e8',fillOpacity:1,interactive:false});
+  }
+  accuracyRing.setLatLng(pos).setRadius(Math.max(0,fix.accuracy||0)).addTo(map);
+  blueDot.setLatLng(pos).addTo(map);
+  const source=window.desktopKalan?(s.gps?'navigateur Kalan':'Windows'):(fix.mock?'position simulée reçue':'position Android reçue');
+  label.textContent='Point bleu · '+source+' · '+fix.lat.toFixed(5)+'°, '+fix.lon.toFixed(5)+'°'+(fix.accuracy?' · ± '+Math.round(fix.accuracy)+' m':'');
+  if(centerOnReading){map.panTo(pos);centerOnReading=false;}
+}
+window.browserReading=fix=>{browserFix=fix;if(state)showReading(state);};
+$('myPosition').onclick=()=>{
+  centerOnReading=true;
+  if(!window.desktopKalan){Kalan.action('observe');showReading(state);return;}
+  if(state.gps){Kalan.readBrowser();showReading(state);return;}
+  if(desktopWatch===null && navigator.geolocation){
+    desktopWatch=navigator.geolocation.watchPosition(p=>{
+      clearTimeout(computerTimer);desktopError='';
+      computerFix={lat:p.coords.latitude,lon:p.coords.longitude,accuracy:p.coords.accuracy};
+      computerTimer=setTimeout(()=>{computerFix=null;showReading(state);},30000);
+      showReading(state);
+    },()=>{
+      navigator.geolocation.clearWatch(desktopWatch);desktopWatch=null;computerFix=null;
+      desktopError='Position Windows indisponible. Vérifie l’autorisation de localisation.';showReading(state);
+    },{enableHighAccuracy:true,maximumAge:0,timeout:15000});
+  }
+  showReading(state);
+};
+if(window.desktopKalan)setInterval(()=>{
+  if(!document.hidden && currentPage==='atlas' && state?.gps && state.browserOpen)Kalan.readBrowser();
+},1200);
 function drawLayer(style, reload=false) {
   document.querySelector('.mapstage').classList.toggle('night',style==='night');
   $('styleLabel').textContent=labels[style];
@@ -65,11 +113,13 @@ function page(name, notify=true) {
 }
 window.updateKalan=function(s){
   const old=state;
+  if(!s.browserOpen || !s.gps || old?.gps!==s.gps) browserFix=null;
   state=s;
   if(!map)init(s);
   page(s.tab,false);
   drawLayer(s.style);
   if(old && old.route!==s.route)drawLayer(s.style,true);
+  showReading(s);
   marker.setLatLng([s.lat,s.lon]);window.refreshFeatures(s,old);
   if(follow && (!old||old.lat!==s.lat||old.lon!==s.lon)) {
     const p=map.latLngToContainerPoint(marker.getLatLng());
@@ -125,7 +175,14 @@ $('tileError').onclick=()=>{if(state.route!==0)drawLayer(state.style,true);};
 function mountJoystick(){
   const template=$('joystickTemplate');
   template.after(template.content.cloneNode(true));
-  const stick=$('stick'), knob=stick.querySelector('.knob');
+  const stick=$('stick'), knob=stick.querySelector('.knob'), toggle=$('showStick');
+  toggle.checked=readLocal('showJoystick',false)===true;
+  stick.hidden=!toggle.checked;
+  toggle.onchange=()=>{
+    releaseStick();
+    stick.hidden=!toggle.checked;
+    saveLocal('showJoystick',toggle.checked);
+  };
   let pointer=null, timer=0, dx=0, dy=0, last=0;
   function vector(e){
     const r=stick.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/30,y=(e.clientY-r.top-r.height/2)/30;
@@ -160,6 +217,11 @@ function filterExits(){
   list.replaceChildren();
   for(const c of exitPlan.choices.filter(c=>norm(c.label).includes(query))){
     list.add(new Option(c.label+' · '+c.km+' km · '+c.count+' relais',String(c.id)));
+  }
+  const names=new Intl.DisplayNames([document.documentElement.lang],{type:'region'});
+  for(const [code,id] of Object.entries(exitPlan.countries||{})){
+    const label='Pays · '+names.of(code)+' ('+code+')';
+    if(norm(label).includes(query))list.add(new Option(label,String(id)));
   }
   if(!query)list.add(new Option('Laisser Tor choisir librement','-1'));
   $('exitPanel').querySelector('button').disabled=!list.options.length;

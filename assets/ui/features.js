@@ -48,10 +48,12 @@ window.showCircuits=text=>showInfo('Circuits Tor',text,'Demander de nouveaux cir
 window.refreshFeatures=(s,old)=>{
   const names={direct:'Direct',obfs4:'obfs4',snowflake:'Snowflake',custom:'Ponts personnels'};
   $('vpnOptions').textContent='Configurer le VPN · '+(names[s.bridge]||names.direct);
+  $('appearance').textContent='Icône et nom · '+(s.atlasIcon?'Kalan Atlas':'Kalan');
+  if(document.activeElement!==$('customSpeed'))$('customSpeed').value=(s.speed*speedFactor()).toFixed(1);
   $('autoVPN').checked=!!s.auto;$('verbose').checked=!!s.verbose;
   $('appsBtn').textContent=s.selectedOnly?'Applications protégées · '+s.appCount:'Toutes les applications protégées';
   $('appsBtn').disabled=s.vpn;$('applyBridge').disabled=s.vpn;
-  $('circuitsBtn').disabled=s.route<=0;
+  $('circuitsBtn').disabled=$('appCircuits').disabled=s.route<=0;
   $('providerMode').value=s.providers||'both';$('providerMode').disabled=s.gps;
   $('routePlay').textContent=s.following?'Arrêter le trajet':'Lire le trajet';
   if(window.desktopKalan)document.body.classList.add('desktop');
@@ -70,6 +72,7 @@ function drawApps(){
   }
 }
 document.getElementById('vpnOptions').onclick=()=>{
+  if(!window.desktopKalan)$('dnsNotice').hidden=!Kalan.privateDns();
   $('bridgeMode').value=state.bridge||'direct';$('customBridges').value=state.custom||'';$('bridgeMode').onchange();
   openPanel('vpnPanel','Configurer le VPN');
 };
@@ -79,6 +82,19 @@ document.getElementById('autoVPN').onchange=e=>Kalan.autoConnect(e.target.checke
 document.getElementById('verbose').onchange=e=>Kalan.verbose(e.target.checked);
 document.getElementById('lockdown').onclick=()=>Kalan.action('vpnSettings');
 document.getElementById('circuitsBtn').onclick=()=>Kalan.circuits(false);
+document.getElementById('appCircuits').onclick=()=>{
+  const list=$('circuitOwner');list.replaceChildren();
+  for(const app of JSON.parse(Kalan.circuitApps()))list.add(new Option(app.label,String(app.uid)));
+  $('renewOwner').disabled=!list.options.length;
+  $('ownerPath').textContent=list.options.length?'Lecture des circuits…':'Aucune application observée pour le moment.';
+  openPanel('appCircuitPanel','Circuits par application');
+  if(list.options.length)Kalan.appCircuit(Number(list.value),false);
+};
+document.getElementById('circuitOwner').onchange=e=>{
+  $('ownerPath').textContent='Lecture des circuits…';Kalan.appCircuit(Number(e.target.value),false);
+};
+document.getElementById('renewOwner').onclick=()=>Kalan.appCircuit(Number($('circuitOwner').value),true);
+window.appCircuitResult=(uid,text)=>{if(String(uid)===$('circuitOwner').value)$('ownerPath').textContent=text;};
 document.getElementById('logsBtn').onclick=()=>showInfo('Journaux de Tor',Kalan.logs(),'Copier les journaux',()=>{Kalan.copyLogs();$('infoAction').textContent='Copié';});
 document.getElementById('providerMode').onchange=e=>Kalan.providers(e.target.value);
 document.getElementById('appsBtn').onclick=()=>{
@@ -90,19 +106,56 @@ document.getElementById('systemApps').onchange=drawApps;
 document.getElementById('appSearch').oninput=drawApps;
 document.getElementById('saveApps').onclick=()=>Kalan.routing(!$('allApps').checked,JSON.stringify([...selectedApps]));
 document.getElementById('helpBtn').onclick=()=>showInfo('Aide et confidentialité',
-  'L’emplacement du repère et les favoris restent sur cet appareil. Les fonds de carte en ligne reçoivent la zone affichée. Le bouton Maps transmet le point choisi à Google. Les villes de sortie Tor sont estimées à partir du catalogue public. Android signale aux applications que la position est simulée.',
+  'L’emplacement du repère et les favoris restent sur cet appareil. Les fonds de carte reçoivent la zone affichée. La recherche d’adresse envoie le texte à Photon. Le calcul à pied ou en voiture envoie les étapes à OSRM. Le bouton Maps transmet le point choisi à Google. Les villes de sortie Tor sont estimées à partir du catalogue public. Android signale aux applications que la position est simulée.',
   'Documentation Tor VPN ↗',()=>Kalan.action('torHelp'));
+document.getElementById('notifications').onclick=()=>Kalan.action('notifications');
+document.getElementById('battery').onclick=()=>Kalan.action('battery');
+document.getElementById('licenses').onclick=()=>Kalan.action('licenses');
+document.getElementById('voice').onclick=()=>Kalan.action('voice');
+window.dictatedPlace=text=>{$('cityQuery').value=text;$('cityQuery').dispatchEvent(new Event('input'));};
+document.getElementById('addressSearch').onclick=async()=>{
+  const q=$('cityQuery').value.trim(),list=$('addressResults'),button=$('addressSearch');
+  if(q.length<2){list.textContent='Saisis une adresse ou un lieu.';return;}
+  button.disabled=true;list.textContent='Recherche…';
+  try{
+    const response=await fetch('/places?'+new URLSearchParams({q}));
+    if(!response.ok)throw Error();
+    const result=await response.json();
+    if(q!==$('cityQuery').value.trim())return;
+    list.replaceChildren();
+    for(const feature of result.features.slice(0,7)){
+      const [lon,lat]=feature.geometry.coordinates, p=feature.properties;
+      if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)continue;
+      const name=[p.name,p.housenumber,p.street,p.city,p.country].filter(Boolean).join(' · ');
+      list.append(buttonRow(name,()=>{place(lat,lon);$('savedName').value=name.slice(0,80);}));
+    }
+    if(!list.childElementCount)list.textContent='Aucune adresse trouvée.';
+  }catch{if(q===$('cityQuery').value.trim())list.textContent='Recherche en ligne indisponible.';}
+  finally{button.disabled=false;}
+};
+document.getElementById('appearance').onclick=()=>Kalan.action('appearance');
+document.getElementById('report').onclick=()=>Kalan.action('report');
+document.getElementById('bridgeDirectory').onclick=()=>Kalan.action('bridgeDirectory');
+function speedFactor(){return $('speedUnit').value==='mph'?2.236936:3.6;}
+document.getElementById('speedUnit').value=readLocal('speedUnit','kmh');
+document.getElementById('speedUnit').onchange=()=>{saveLocal('speedUnit',$('speedUnit').value);$('customSpeed').value=(state.speed*speedFactor()).toFixed(1);};
+document.getElementById('customSpeed').onchange=e=>{
+  const speed=Math.round(e.target.valueAsNumber/speedFactor());
+  if(speed>=1 && speed<=80)Kalan.speed(speed);
+  e.target.value=((speed>=1 && speed<=80?speed:state.speed)*speedFactor()).toFixed(1);
+};
 document.getElementById('places').onclick=()=>{
+  listRoutes();$('routeMessage').textContent='';
   listFavorites();$('routeEdit').textContent=drawing?'Terminer le dessin':'Dessiner un itinéraire';openPanel('placesPanel','Recherche et trajets');
 };
 document.getElementById('cityQuery').oninput=e=>{
-  const q=e.target.value.trim();clearTimeout(cityTimer);$('cityResults').replaceChildren();
+  $('addressResults').replaceChildren();const q=e.target.value.trim();clearTimeout(cityTimer);$('cityResults').replaceChildren();
   if(q.length>=2)cityTimer=setTimeout(()=>Kalan.search(q),190);
 };
 document.getElementById('favorite').onclick=()=>{
   if(favorites.length>=100)return notice('Limite de 100 favoris.');
   if(favorites.some(p=>p.lat===state.lat&&p.lon===state.lon))return;
-  favorites.push({name:state.lat.toFixed(5)+'°, '+state.lon.toFixed(5)+'°',lat:state.lat,lon:state.lon});
+  favorites.push({name:$('savedName').value.trim()||state.lat.toFixed(5)+'°, '+state.lon.toFixed(5)+'°',lat:state.lat,lon:state.lon});
   saveLocal('favorites',favorites);listFavorites();
 };
 document.getElementById('routeEdit').onclick=()=>{
@@ -111,6 +164,42 @@ document.getElementById('routeEdit').onclick=()=>{
 };
 document.getElementById('routeClear').onclick=()=>{
   drawing=false;routePoints=[];saveLocal('route',routePoints);drawRoute();if(state.following)Kalan.route('[]');
+};
+const routes=readLocal('savedRoutes',[]);
+function listRoutes(){
+  const list=$('routeLibrary');list.replaceChildren();
+  routes.forEach((route,i)=>{
+    const row=document.createElement('div');row.className='favrow';
+    row.append(buttonRow(route.name,()=>{
+      if(state.following)Kalan.route('[]');
+      drawing=false;routePoints=route.points.map(p=>p.slice());saveLocal('route',routePoints);
+      $('savedName').value=route.name;drawRoute();$('sheet').close();map.fitBounds(routeLine.getBounds(),{maxZoom:16});
+    }));
+    const remove=buttonRow('×',()=>{routes.splice(i,1);saveLocal('savedRoutes',routes);listRoutes();});
+    remove.setAttribute('aria-label','Supprimer '+route.name);row.append(remove);list.append(row);
+  });
+}
+document.getElementById('routeSave').onclick=()=>{
+  if(routePoints.length<2 || routes.length>=50){$('routeMessage').textContent='Choisis au moins deux étapes. La bibliothèque contient au maximum 50 trajets.';return;}
+  const name=$('savedName').value.trim()||'Trajet '+(routes.length+1);
+  routes.push({name,points:routePoints.map(p=>p.slice())});saveLocal('savedRoutes',routes);listRoutes();
+};
+document.getElementById('routeMode').onchange=e=>{$('routeCompute').hidden=e.target.value==='line';};
+document.getElementById('routeCompute').onclick=async()=>{
+  const mode=$('routeMode').value, source=JSON.stringify(routePoints);
+  if(routePoints.length<2 || routePoints.length>25 || state.following){$('routeMessage').textContent='Choisis entre 2 et 25 étapes avant la lecture.';return;}
+  $('routeCompute').disabled=true;$('routeMessage').textContent='Calcul en cours…';
+  try{
+    const coords=routePoints.map(([lat,lon])=>lon.toFixed(5)+','+lat.toFixed(5)).join(';');
+    const response=await fetch('/routing/'+mode+'/'+coords);
+    if(!response.ok)throw Error();
+    const data=await response.json(), points=data.routes?.[0]?.geometry?.coordinates;
+    if(!Array.isArray(points)||points.length<2||points.some(p=>!Array.isArray(p)||p.length!==2||!Number.isFinite(p[0])||!Number.isFinite(p[1])||Math.abs(p[0])>180||Math.abs(p[1])>90))throw Error();
+    if(points.length>500){$('routeMessage').textContent='Ce trajet dépasse 500 points. Choisis des étapes plus proches.';return;}
+    if(source!==JSON.stringify(routePoints)||mode!==$('routeMode').value||state.following)return;
+    routePoints=points.map(([lon,lat])=>[lat,lon]);saveLocal('route',routePoints);drawRoute();$('routeMessage').textContent='Trajet calculé · '+points.length+' points.';
+  }catch{$('routeMessage').textContent='Aucun trajet disponible. Les étapes sont conservées.';}
+  finally{$('routeCompute').disabled=false;}
 };
 document.getElementById('routePlay').onclick=()=>{
   if(!state.following&&routePoints.length<2){$('sheet').close();notice('Ajoute au moins deux étapes au trajet.');return;}

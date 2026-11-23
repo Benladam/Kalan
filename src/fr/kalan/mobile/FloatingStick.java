@@ -28,7 +28,7 @@ final class FloatingStick extends View {
     FloatingStick(Context context) {
         super(context);
         unit = getResources().getDisplayMetrics().density;
-        setContentDescription("Joystick flottant. Déplacer la poignée du haut pour le repositionner.");
+        setContentDescription("Joystick flottant. Déplacer la poignée du haut pour le repositionner. Fermer en haut à droite.");
         manager = context.getSystemService(WindowManager.class);
         layout = new WindowManager.LayoutParams(Math.round(100 * unit), Math.round(120 * unit),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
@@ -46,6 +46,8 @@ final class FloatingStick extends View {
         canvas.drawRoundRect(1, 1, 99, 119, 27, 27, brush);
         brush.setColor(0xffbcbaca);
         canvas.drawRoundRect(34, 10, 66, 14, 2, 2, brush);
+        brush.setStrokeWidth(2.2f);
+        canvas.drawLine(81,8,89,16,brush);canvas.drawLine(89,8,81,16,brush);
         brush.setColor(0xff494b62);
         canvas.drawCircle(50, 68, 39, brush);
         brush.setColor(0xffd6ff74);
@@ -57,6 +59,9 @@ final class FloatingStick extends View {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 downX = event.getRawX(); downY = event.getRawY();
+                if(event.getX()>74*unit && event.getY()<26*unit){
+                    post(MockPosition::toggleFloating);return true;
+                }
                 gripping = event.getY() < 26 * unit;
                 initialX = layout.x; initialY = layout.y;
                 steering = !gripping;

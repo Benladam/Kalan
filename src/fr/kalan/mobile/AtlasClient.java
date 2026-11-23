@@ -36,7 +36,11 @@ final class AtlasClient extends WebViewClient {
                 return new WebResourceResponse(mime, mime.startsWith("image/") ? null : "UTF-8", context.getAssets().open(path.substring(1)));
             }
             String remote, mime;
-            if ("/tiles/planet".equals(path)) {
+            if (path.startsWith("/routing/") || path.equals("/places")) {
+                remote=Core.directions(path.equals("/places")?path+"?"+uri.getEncodedQuery():path);
+                if(remote.isEmpty())return missing();
+                mime="application/json";
+            } else if ("/tiles/planet".equals(path)) {
                 remote = "https://tiles.openfreemap.org/planet";
                 mime = "application/json";
             } else {
@@ -65,6 +69,7 @@ final class AtlasClient extends WebViewClient {
             HttpURLConnection connection = (HttpURLConnection)url.openConnection(proxy);
             connection.setRequestProperty("User-Agent", "Kalan/3.1 (Android; https://github.com/Benladam/Kalan)");
             connection.setInstanceFollowRedirects(false);
+            if(path.startsWith("/routing/")||path.equals("/places"))connection.setUseCaches(false);
             connection.setConnectTimeout(12000);
             connection.setReadTimeout(18000);
             try {

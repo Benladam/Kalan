@@ -5,9 +5,9 @@ Kalan associe une carte de simulation GPS et Tor. Le déplacement, les trajets, 
 ## Android
 
 - Dans **Carte**, touche un point, saisis des coordonnées ou recherche une ville. Le plan et la vue Nuit affichent les noms OpenStreetMap dans la langue de Kalan (actuellement le français), puis une transcription latine disponible. OpenFreeMap fournit les données vectorielles. Si le rendu vectoriel est indisponible, Kalan utilise le fond francophone d’OSM France. La vue aérienne IGN couvre la France. Le bouton **Maps** ouvre le point dans Google Maps.
-- Dans les réglages de **Position**, ouvre les options de développement et choisis Kalan comme application de position fictive. Lance la simulation. Le joystick déplace le repère à la vitesse choisie. Pendant la simulation, Android peut autoriser le joystick flottant.
-- **Rechercher** permet aussi d’enregistrer des favoris et de dessiner un trajet. Ajoute plusieurs étapes sur la carte et relance ce menu pour lire le trajet.
-- Dans **VPN Tor**, ouvre **Configurer le VPN** pour choisir les applications, activer la connexion au lancement, utiliser un pont ou consulter les journaux. Les changements de périmètre et de pont se font entre deux connexions. Le blocage sans VPN se règle dans Android. Le VPN transporte le TCP et la résolution DNS. Les autres connexions UDP sont bloquées pour les applications protégées.
+- Dans les réglages de **Position**, ouvre les options de développement et choisis Kalan comme application de position fictive. Lance la simulation. Le **pointeur** indique la destination choisie. Le bouton bleu demande la localisation au premier usage et recentre la carte sur le dernier point reçu d’Android. Le cercle indique la précision annoncée. Le point disparaît quand la mesure expire. Active **Afficher le joystick sur la carte** dans les options de localisation. **Joystick flottant** permet de piloter la simulation au-dessus des autres applications, après autorisation Android. La poignée déplace la commande et la croix la ferme.
+- **Rechercher** permet aussi d’enregistrer des favoris et de dessiner un trajet. Nomme les lieux et les trajets pour les retrouver. Le tracé droit fonctionne hors ligne. Pour suivre les rues, sélectionne **À pied** ou **En voiture**, puis envoie les étapes au calculateur OSRM. La recherche d’adresse ou de point d’intérêt interroge Photon uniquement à la demande. Le catalogue de villes fonctionne hors ligne. Les commandes de vitesse proposent les km/h et les mph.
+- Dans **VPN Tor**, ouvre **Configurer le VPN** pour choisir les applications, activer la connexion au lancement, utiliser un pont ou consulter les journaux. Une fois connecté, ouvre **Circuits par application** pour voir les relais employés par une application ayant émis du TCP. Le renouvellement lui attribue une nouvelle identité SOCKS pour ses futures connexions. Android peut regrouper plusieurs paquets sous un UID. Les flux sans propriétaire identifiable restent isolés et sans attribution. **Circuits actifs** donne aussi les volumes reçus et envoyés par Tor. La vignette **Kalan · Tor** est disponible dans les réglages rapides Android. Les changements de périmètre et de pont se font entre deux connexions. Le blocage sans VPN se règle dans Android. Le VPN transporte le TCP et la résolution DNS. Les autres connexions UDP sont bloquées pour les applications protégées.
 
 ## Windows
 
@@ -15,17 +15,21 @@ Kalan associe une carte de simulation GPS et Tor. Le déplacement, les trajets, 
 2. Active la position simulée dans **Carte** et connecte Tor dans **VPN Tor**.
 3. Saisis une URL HTTPS et ouvre **Navigateur Kalan**. Si le site demande ta position, utilise le dialogue d’autorisation. La simulation s’applique à cette fenêtre et l’arrêt de Tor la ferme.
 
-Sur PC, déplace le repère en cliquant sur la carte, en recherchant une ville ou en lisant un trajet. Le joystick est disponible sur Android.
+Sur PC, déplace le repère en cliquant sur la carte, en recherchant une ville ou en lisant un trajet. Le bouton bleu peut demander la position de Windows. Pendant une simulation, il affiche la mesure du navigateur Kalan lorsque le site ouvert a obtenu la permission de localisation. Une fenêtre fermée ou un site sans permission laisse la mesure en attente. Le joystick est disponible sur Android.
 
 ## Ville de sortie Tor
 
-Kalan cherche une ville correspondant au repère GPS lors de la connexion. Si le catalogue propose des relais de cette ville, Kalan demande leurs empreintes à Tor. Sinon, choisis une ville disponible ou laisse Tor sélectionner les circuits. Déplacer le repère après la connexion conserve la sortie demandée jusqu’à la prochaine connexion.
+Kalan cherche une ville correspondant au repère GPS lors de la connexion. Si le catalogue propose des relais de cette ville, Kalan demande leurs empreintes à Tor. Sinon, choisis une ville, un pays ou laisse Tor sélectionner les circuits. Un pays utilise jusqu’à 128 relais de son catalogue. Déplacer le repère après la connexion conserve la sortie demandée jusqu’à la prochaine connexion.
 
 Les villes du catalogue sont des estimations de géolocalisation IP. Un relais peut devenir indisponible. Kalan affiche séparément la ville demandée et celle observée sur une requête HTTPS de vérification. Les applications et les circuits peuvent utiliser des adresses de sortie différentes. [Tor Metrics](https://metrics.torproject.org/onionoo.html)
 
+## Versions de référence
+
+Les fonctions Android ont été comparées à **Tor VPN 1.10.0 Beta** et **Fake GPS Location 130.0**. Kalan fournit ses propres cartes, icônes, écrans et commandes. Le bouton d’assistance ouvre les tickets Kalan. Le répertoire officiel permet de demander des ponts supplémentaires. L’interface Google Maps externe et les services de dictée disponibles dépendent de l’appareil. Les sources Android et Windows sont maintenues ensemble sur la branche `main`. La version iOS est prévue pour plus tard.
+
 ## Construire
 
-- **Android** · Python 3.9+, JDK 17+, Android SDK 35 et Build Tools 35.0.0, NDK r27c et Rust. Lance `rustup target add aarch64-linux-android x86_64-linux-android`, renseigne `ANDROID_HOME` et `ANDROID_NDK_HOME`, puis lance `python build.py`. Le résultat se trouve dans `build/Kalan.apk`. Le script signe l’APK avec une clé locale conservée dans `~/.android/kalan-development.jks`.
+- **Android** · Git, Python 3.9+, JDK 17+, Android SDK 35 et Build Tools 35.0.0, NDK r27c et Rust. Lance `rustup target add aarch64-linux-android x86_64-linux-android`, renseigne `ANDROID_HOME` et `ANDROID_NDK_HOME`, puis lance `python build.py`. Le résultat se trouve dans `build/Kalan.apk`. Le script signe l’APK avec une clé locale conservée dans `~/.android/kalan-development.jks`.
 - **Windows x64** · Rust MSVC, Build Tools Visual Studio, Python 3.9+ et WebView2. Lance `python tools/build_windows.py`. Le ZIP se trouve dans `build/Kalan-Windows-x64.zip`.
 - **Tests** · `cargo test --locked -p kalan-core`.
 - **Catalogue** · installe le module Python `maxminddb`, puis lance `python tools/refresh_catalog.py` pour actualiser les données publiques.

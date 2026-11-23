@@ -48,7 +48,7 @@ final class VpnOptions {
         for(int i=0;i<lines.length();i++){command.add("--Bridge");command.add(lines.getString(i));}
     }
 
-    static String control(Context c,boolean renew) throws IOException {
+    static String control(Context c,boolean renew,String onlyToken) throws IOException {
         File dir=c.getDir("tor",Context.MODE_PRIVATE);
         byte[] key=Files.readAllBytes(new File(dir,"control_auth_cookie").toPath());
         if(key.length!=32)throw new IOException("Cookie de contrôle indisponible");
@@ -61,20 +61,27 @@ final class VpnOptions {
             Writer w=new OutputStreamWriter(socket.getOutputStream(),StandardCharsets.US_ASCII);
             w.write("AUTHENTICATE "+hex+"\r\n");w.flush();
             if(!"250 OK".equals(r.readLine()))throw new IOException("Authentification du contrôleur impossible");
-            w.write(renew?"SIGNAL NEWNYM\r\n":"GETINFO circuit-status\r\n");w.flush();
+            w.write(renew?"SIGNAL NEWNYM\r\n":"GETINFO traffic/read traffic/written circuit-status\r\n");w.flush();
             if(renew)return "250 OK".equals(r.readLine())?"Nouveaux circuits demandés pour les prochaines connexions.":"Demande de circuit refusée.";
             ArrayList<String> paths=new ArrayList<>();
+            StringBuilder traffic=new StringBuilder();
             for(int i=0;i<400;i++){
                 String line=r.readLine();
                 if(line==null||line.equals("250 OK")||line.startsWith("5"))break;
+                if(line.matches("250[- ]traffic/(read|written)=[0-9]+")){
+                    String label=line.contains("/read=")?"Reçus":"Envoyés";
+                    traffic.append(label).append(" : ").append(line.substring(line.indexOf('=')+1)).append(" octets\n");
+                    continue;
+                }
                 String[] fields=line.split(" ");
+                if(onlyToken!=null && !line.contains("SOCKS_USERNAME=\""+onlyToken+"\"") && !Arrays.asList(fields).contains("SOCKS_USERNAME="+onlyToken))continue;
                 if(fields.length<3||!fields[1].equals("BUILT")||!fields[2].startsWith("$"))continue;
                 ArrayList<String> names=new ArrayList<>();
                 for(String hop:fields[2].split(",")){String[] n=hop.split("[~=]",2);names.add(n.length==2?n[1]:n[0].substring(1,Math.min(9,n[0].length())));}
                 if(names.size()>=3)paths.add(String.join(" → ",names));
                 if(paths.size()==8)break;
             }
-            return paths.isEmpty()?"Aucun circuit complet observé.":String.join("\n",paths);
+            return (onlyToken==null?traffic.toString():"")+(paths.isEmpty()?"Aucun circuit complet observé.":String.join("\n",paths));
         }
     }
 }

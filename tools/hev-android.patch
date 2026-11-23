@@ -1,0 +1,162 @@
+diff --git a/src/hev-jni.c b/src/hev-jni.c
+index 6639837..8de25c6 100644
+--- a/src/hev-jni.c
++++ b/src/hev-jni.c
+@@ -24,7 +24,7 @@
+ 
+ /* clang-format off */
+ #ifndef PKGNAME
+-#define PKGNAME hev/htproxy
++#define PKGNAME org/amnezia/awg/hevtunnel
+ #endif
+ #ifndef CLSNAME
+ #define CLSNAME TProxyService
+@@ -46,6 +46,8 @@ struct _ThreadData
+ static atomic_int is_running;
+ static int thread_joinable;
+ static JavaVM *java_vm;
++static jclass owner_class;
++static jmethodID owner_token;
+ static pthread_t work_thread;
+ static pthread_mutex_t mutex;
+ static pthread_key_t current_jni_env;
+@@ -87,6 +89,11 @@ JNI_OnLoad (JavaVM *vm, void *reserved)
+         return JNI_ERR;
+     res = (*env)->RegisterNatives (env, klass, native_methods,
+                                    N_ELEMENTS (native_methods));
++    owner_class = (*env)->NewGlobalRef (env, klass);
++    owner_token = (*env)->GetStaticMethodID (env, klass, "isolationToken",
++                    "(Ljava/lang/String;ILjava/lang/String;I)Ljava/lang/String;");
++    if (!owner_class || !owner_token)
++        return JNI_ERR;
+     (*env)->DeleteLocalRef (env, klass);
+     if (res < 0)
+         return JNI_ERR;
+@@ -97,6 +104,88 @@ JNI_OnLoad (JavaVM *vm, void *reserved)
+     return JNI_VERSION_1_4;
+ }
+ 
++/* lwIP represents an accepted flow from the tunnel side: remote is the
++ * application socket and local is its destination. The token stays on-device. */
++static void
++read_owner_token (const char *source, int sport, const char *target, int dport,
++                  char token[64])
++{
++    JNIEnv *env = NULL;
++    if ((*java_vm)->GetEnv (java_vm, (void **)&env, JNI_VERSION_1_4) == JNI_EDETACHED) {
++        if ((*java_vm)->AttachCurrentThread (java_vm, &env, NULL) != JNI_OK)
++            return;
++        pthread_setspecific (current_jni_env, env);
++    }
++    if (!env || (*env)->PushLocalFrame (env, 4) < 0)
++        return;
++    jstring src = (*env)->NewStringUTF (env, source);
++    jstring dst = (*env)->NewStringUTF (env, target);
++    if (src && dst) {
++        jstring value = (*env)->CallStaticObjectMethod (env, owner_class, owner_token,
++                                                        src, sport, dst, dport);
++        if (!(*env)->ExceptionCheck (env) && value) {
++            const char *chars = (*env)->GetStringUTFChars (env, value, NULL);
++            if (chars) {
++                snprintf (token, 64, "%s", chars);
++                (*env)->ReleaseStringUTFChars (env, value, chars);
++            }
++        }
++    }
++    if ((*env)->ExceptionCheck (env))
++        (*env)->ExceptionClear (env);
++    (*env)->PopLocalFrame (env, NULL);
++}
++
++/* ART must be entered on a real pthread stack, never a lwIP coroutine
++ * stack. There is one tunnel reader and at most one owner lookup in flight. */
++static pthread_mutex_t lookup_lock = PTHREAD_MUTEX_INITIALIZER;
++static pthread_cond_t lookup_event = PTHREAD_COND_INITIALIZER;
++static pthread_once_t lookup_once = PTHREAD_ONCE_INIT;
++static int worker_ready, requested;
++static const char *request_src, *request_dst;
++static int request_sport, request_dport;
++static char *request_result;
++
++static void *
++owner_worker (void *unused)
++{
++    pthread_mutex_lock (&lookup_lock);
++    for (;;) {
++        while (!requested)
++            pthread_cond_wait (&lookup_event, &lookup_lock);
++        read_owner_token (request_src, request_sport, request_dst, request_dport, request_result);
++        requested = 0;
++        pthread_cond_broadcast (&lookup_event);
++    }
++    return NULL;
++}
++
++static void
++start_owner_worker (void)
++{
++    pthread_t thread;
++    if (pthread_create (&thread, NULL, owner_worker, NULL) == 0) {
++        pthread_detach (thread);
++        worker_ready = 1;
++    }
++}
++
++void
++kalan_flow_token (const char *src, int sport, const char *dst, int dport, char token[64])
++{
++    pthread_once (&lookup_once, start_owner_worker);
++    if (!worker_ready)
++        return;
++    pthread_mutex_lock (&lookup_lock);
++    request_src = src; request_sport = sport;
++    request_dst = dst; request_dport = dport; request_result = token;
++    requested = 1;
++    pthread_cond_signal (&lookup_event);
++    while (requested)
++        pthread_cond_wait (&lookup_event, &lookup_lock);
++    pthread_mutex_unlock (&lookup_lock);
++}
++
+ static void *
+ thread_handler (void *data)
+ {
+diff --git a/src/hev-socks5-session-tcp.c b/src/hev-socks5-session-tcp.c
+index 7a6a528..9c4521d 100644
+--- a/src/hev-socks5-session-tcp.c
++++ b/src/hev-socks5-session-tcp.c
+@@ -11,6 +11,8 @@
+ #include <string.h>
+ 
+ #include <lwip/tcp.h>
++#include <lwip/ip_addr.h>
++void kalan_flow_token (const char *, int, const char *, int, char [64]);
+ 
+ #include <hev-task.h>
+ #include <hev-task-io.h>
+@@ -331,6 +333,13 @@ hev_socks5_session_tcp_construct (HevSocks5SessionTCP *self,
+     if (res < 0)
+         return -1;
+ 
++    char source[64], destination[64];
++    strcpy (self->isolation_token, "unclassified");
++    if (ipaddr_ntoa_r (&pcb->remote_ip, source, sizeof source) &&
++        ipaddr_ntoa_r (&pcb->local_ip, destination, sizeof destination))
++        kalan_flow_token (source, pcb->remote_port, destination, pcb->local_port,
++                          self->isolation_token);
++    hev_socks5_client_set_auth (HEV_SOCKS5_CLIENT (self), self->isolation_token, "kalan");
+     LOG_D ("%p socks5 session tcp construct", self);
+ 
+     HEV_OBJECT (self)->klass = HEV_SOCKS5_SESSION_TCP_TYPE;
+diff --git a/src/hev-socks5-session-tcp.h b/src/hev-socks5-session-tcp.h
+index 12ad520..c960f00 100644
+--- a/src/hev-socks5-session-tcp.h
++++ b/src/hev-socks5-session-tcp.h
+@@ -25,6 +25,7 @@ typedef struct _HevSocks5SessionTCPClass HevSocks5SessionTCPClass;
+ struct _HevSocks5SessionTCP
+ {
+     HevSocks5ClientTCP base;
++    char isolation_token[64];
+ 
+     HevSocks5SessionData data;
+ 
