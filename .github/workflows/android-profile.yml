@@ -18,6 +18,9 @@ jobs:
         run: python3 build.py --ndk "$ANDROID_HOME/ndk/27.2.12479018"
       - name: Démarrer un téléphone virtuel neuf
         run: |
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/kalan-avd"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/kalan-android"
+          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
           sudo chmod a+rw /dev/kvm
           echo no | avdmanager create avd --name KalanCheck --package "system-images;android-35;google_apis;x86_64" --device pixel_6
           df -h "$HOME"
