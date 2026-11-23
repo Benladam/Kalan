@@ -1,5 +1,5 @@
 diff --git a/src/hev-jni.c b/src/hev-jni.c
-index 6639837..8de25c6 100644
+index 6639837..86dfd94 100644
 --- a/src/hev-jni.c
 +++ b/src/hev-jni.c
 @@ -24,7 +24,7 @@
@@ -32,7 +32,7 @@ index 6639837..8de25c6 100644
      (*env)->DeleteLocalRef (env, klass);
      if (res < 0)
          return JNI_ERR;
-@@ -97,6 +104,88 @@ JNI_OnLoad (JavaVM *vm, void *reserved)
+@@ -97,6 +104,92 @@ JNI_OnLoad (JavaVM *vm, void *reserved)
      return JNI_VERSION_1_4;
  }
  
@@ -48,10 +48,14 @@ index 6639837..8de25c6 100644
 +            return;
 +        pthread_setspecific (current_jni_env, env);
 +    }
-+    if (!env || (*env)->PushLocalFrame (env, 4) < 0)
++    if (!env)
 +        return;
++    if ((*env)->PushLocalFrame (env, 4) < 0) {
++        (*env)->ExceptionClear (env);
++        return;
++    }
 +    jstring src = (*env)->NewStringUTF (env, source);
-+    jstring dst = (*env)->NewStringUTF (env, target);
++    jstring dst = src ? (*env)->NewStringUTF (env, target) : NULL;
 +    if (src && dst) {
 +        jstring value = (*env)->CallStaticObjectMethod (env, owner_class, owner_token,
 +                                                        src, sport, dst, dport);
@@ -122,7 +126,7 @@ index 6639837..8de25c6 100644
  thread_handler (void *data)
  {
 diff --git a/src/hev-socks5-session-tcp.c b/src/hev-socks5-session-tcp.c
-index 7a6a528..9c4521d 100644
+index 7a6a528..ef3b18e 100644
 --- a/src/hev-socks5-session-tcp.c
 +++ b/src/hev-socks5-session-tcp.c
 @@ -11,6 +11,8 @@
@@ -134,16 +138,23 @@ index 7a6a528..9c4521d 100644
  
  #include <hev-task.h>
  #include <hev-task-io.h>
-@@ -331,6 +333,13 @@ hev_socks5_session_tcp_construct (HevSocks5SessionTCP *self,
+@@ -327,10 +329,20 @@ hev_socks5_session_tcp_construct (HevSocks5SessionTCP *self,
      if (res < 0)
          return -1;
  
 +    char source[64], destination[64];
-+    strcpy (self->isolation_token, "unclassified");
++    self->isolation_token[0] = 0;
 +    if (ipaddr_ntoa_r (&pcb->remote_ip, source, sizeof source) &&
 +        ipaddr_ntoa_r (&pcb->local_ip, destination, sizeof destination))
 +        kalan_flow_token (source, pcb->remote_port, destination, pcb->local_port,
 +                          self->isolation_token);
++    if (!self->isolation_token[0])
++        return -1;
++
+     res = hev_socks5_client_tcp_construct (&self->base, &addr);
+     if (res < 0)
+         return -1;
+ 
 +    hev_socks5_client_set_auth (HEV_SOCKS5_CLIENT (self), self->isolation_token, "kalan");
      LOG_D ("%p socks5 session tcp construct", self);
  
