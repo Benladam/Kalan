@@ -3,7 +3,7 @@
 set -euo pipefail
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-kernel=$(find /boot -name 'vmlinuz-*-generic' | sort -V | tail -1)
+kernel=$(find /boot -maxdepth 1 -name 'vmlinuz-*-generic' | sort -V | tail -1)
 test -n "$kernel"
 version=${kernel##*/vmlinuz-}
 stage=$work/root
