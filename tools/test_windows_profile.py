@@ -6,21 +6,47 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.request
+import winreg
+from contextlib import contextmanager
 
 from playwright.sync_api import expect, sync_playwright
 
 
-def endpoint(root, pattern):
-    for _ in range(240):
-        for port_file in (root / "Kalan").glob(pattern):
-            try:
-                port = int(port_file.read_text().splitlines()[0])
-                return f"http://127.0.0.1:{port}"
-            except (OSError, IndexError, ValueError):
-                pass
-        time.sleep(0.25)
-    paths = [str(p.relative_to(root)) for p in (root / "Kalan").glob("*/*")][:35]
-    raise RuntimeError(f"WebView2 unavailable for {pattern}, profile directories: {paths}")
+@contextmanager
+def runner_debug_ports():
+    """WebView2 reads this app-specific argument when each environment starts."""
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        raise RuntimeError("Ce contrôle nécessite une machine Windows GitHub éphémère.")
+    path = r"Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, path) as key:
+        try:
+            previous = winreg.QueryValueEx(key, "Kalan.exe")
+        except FileNotFoundError:
+            previous = None
+        def select(port):
+            winreg.SetValueEx(key, "Kalan.exe", 0, winreg.REG_SZ, f"--remote-debugging-port={port}")
+        try:
+            select(19222)
+            yield select
+        finally:
+            if previous is None:
+                winreg.DeleteValue(key, "Kalan.exe")
+            else:
+                winreg.SetValueEx(key, "Kalan.exe", 0, previous[1], previous[0])
+
+
+def endpoint(port):
+    url = f"http://127.0.0.1:{port}"
+    for _ in range(120):
+        try:
+            with urllib.request.urlopen(url + "/json/list", timeout=1) as response:
+                if any(target.get("type") == "page" for target in json.load(response)):
+                    return url
+        except OSError:
+            pass
+        time.sleep(0.5)
+    raise RuntimeError(f"WebView2 inaccessible sur le port {port}")
 
 
 def export(page, root, output):
@@ -37,7 +63,7 @@ def export(page, root, output):
     print("Windows UI exported the displayed VM profile.", flush=True)
 
 
-def verify_browser(page, pw, root):
+def verify_browser(page, pw, select_port):
     page.locator("nav [data-page=atlas]").click()
     page.locator("#gps").click()
     page.locator("nav [data-page=vpn]").click()
@@ -46,8 +72,9 @@ def verify_browser(page, pw, root):
     page.locator("#exitPanel button").click()
     expect(page.locator("#vpnStatus")).to_have_text("Tor connecté", timeout=150000)
     page.locator("#address").fill("https://check.torproject.org/api/ip")
+    select_port(19223)
     page.locator("#browse").click()
-    ctx = pw.chromium.connect_over_cdp(endpoint(root, "browser-*/**/DevToolsActivePort")).contexts[0]
+    ctx = pw.chromium.connect_over_cdp(endpoint(19223)).contexts[0]
     site = ctx.pages[0]
     expect(site.locator("body")).to_contain_text('"IsTor":true', timeout=90000)
     ctx.grant_permissions(["geolocation"], origin="https://check.torproject.org")
@@ -58,10 +85,9 @@ def verify_browser(page, pw, root):
     print(f"Remote website: IsTor=true, browser geolocation={pos}", flush=True)
 
 
-def main():
+def main(select_port):
     root = Path(tempfile.mkdtemp(prefix="kalan-runner-"))
-    env = {**os.environ, "LOCALAPPDATA": str(root),
-           "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": "--remote-debugging-port=0"}
+    env = {**os.environ, "LOCALAPPDATA": str(root)}
     exe = Path("build/Kalan-Windows/Kalan.exe").resolve()
     runtime_root = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft/EdgeWebView/Application"
     versions = sorted(runtime_root.glob("*/msedgewebview2.exe"), key=lambda p: p.stat().st_mtime)
@@ -70,16 +96,17 @@ def main():
     proc = subprocess.Popen([exe], env=env)
     try:
         with sync_playwright() as pw:
-            ctx = pw.chromium.connect_over_cdp(endpoint(root, "atlas-profile/**/DevToolsActivePort")).contexts[0]
+            ctx = pw.chromium.connect_over_cdp(endpoint(19222)).contexts[0]
             page = ctx.pages[0]
             expect(page.locator("#gps")).to_be_visible(timeout=30000)
             export(page, root, Path(sys.argv[1]))
             if "--browser" in sys.argv:
-                verify_browser(page, pw, root)
+                verify_browser(page, pw, select_port)
     finally:
         proc.terminate()
         proc.wait(timeout=10)
 
 
 if __name__ == "__main__":
-    main()
+    with runner_debug_ports() as select_port:
+        main(select_port)
