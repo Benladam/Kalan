@@ -19,7 +19,8 @@ def endpoint(root, pattern):
             except (OSError, IndexError, ValueError):
                 pass
         time.sleep(0.25)
-    raise RuntimeError(f"WebView2 unavailable for {pattern}")
+    paths = [str(p.relative_to(root)) for p in (root / "Kalan").glob("*/*")][:35]
+    raise RuntimeError(f"WebView2 unavailable for {pattern}, profile directories: {paths}")
 
 
 def export(page, root, output):
@@ -62,6 +63,10 @@ def main():
     env = {**os.environ, "LOCALAPPDATA": str(root),
            "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": "--remote-debugging-port=0"}
     exe = Path("build/Kalan-Windows/Kalan.exe").resolve()
+    runtime_root = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft/EdgeWebView/Application"
+    versions = sorted(runtime_root.glob("*/msedgewebview2.exe"), key=lambda p: p.stat().st_mtime)
+    if versions:
+        env["WEBVIEW2_BROWSER_EXECUTABLE_FOLDER"] = str(versions[-1].parent)
     proc = subprocess.Popen([exe], env=env)
     try:
         with sync_playwright() as pw:

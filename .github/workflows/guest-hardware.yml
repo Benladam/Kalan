@@ -6,8 +6,25 @@ jobs:
   windows:
     runs-on: windows-2025
     timeout-minutes: 25
+    outputs:
+      exported: ${{ steps.profile.outcome }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: target/release
+          key: kalan-windows-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust/**', 'assets/ui/**') }}
+      - name: Préparer WebView2 sur Windows Server
+        run: |
+          $edgeRoot = "${env:ProgramFiles(x86)}/Microsoft/EdgeWebView/Application"
+          if (!(Test-Path "$edgeRoot/*/msedgewebview2.exe")) {
+            $installer = Join-Path $env:RUNNER_TEMP 'WebView2Setup.exe'
+            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $installer
+            if ((Get-AuthenticodeSignature $installer).Status -ne 'Valid') { throw 'Signature WebView2 invalide' }
+            $result = Start-Process $installer -WindowStyle Hidden -ArgumentList '/silent','/install' -Wait -PassThru
+            if ($result.ExitCode -ne 0) { throw "Installation WebView2 en échec ($($result.ExitCode))" }
+          }
+          Get-Item "$edgeRoot/*/msedgewebview2.exe" | Select-Object -ExpandProperty FullName
       - name: Construire la version Windows
         run: python tools/build_windows.py
       - name: Préparer la vérification WebView2
@@ -15,6 +32,7 @@ jobs:
       - name: Exporter le profil depuis Kalan
         run: python tools/test_windows_profile.py profil.json
       - uses: actions/upload-artifact@v4
+        id: profile
         with:
           name: profil-windows
           path: profil.json
@@ -29,6 +47,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
+        if: needs.windows.outputs.exported == 'success'
         with:
           name: profil-windows
           path: input
@@ -39,4 +58,9 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends qemu-system-x86 linux-image-virtual busybox-static cpio zstd xorriso isolinux syslinux-common
       - name: Démarrer les ISO et lire les valeurs depuis chaque invité
-        run: bash tools/test_guest_hardware.sh input/profil.json
+        run: |
+          if test -f input/profil.json; then
+            bash tools/test_guest_hardware.sh input/profil.json
+          else
+            bash tools/test_guest_hardware.sh
+          fi
