@@ -16,7 +16,16 @@
 <main id="vpn" hidden><div class="vpnwrap"><h1>VPN Tor</h1><div class="vpncard"><div class="radar" aria-hidden="true"><div class="core"><b data-icon="shield"></b></div><i></i><i></i></div>
 <h2 id="vpnStatus">Déconnecté</h2><p>Connexion au réseau Tor</p><button id="connect" class="primary"><b data-icon="power"></b><span>Connecter Tor</span></button></div>
 <div class="details"><h3>Connexion</h3><button class="rowbtn" id="vpnOptions">Configurer le VPN</button><button class="rowbtn" id="helpBtn">Aide et confidentialité</button></div><div class="details"><h3>Ville de sortie</h3><p id="exitInfo">La connexion cherche une sortie dans la ville du repère.</p><button class="rowbtn" id="chooseExit">Choisir une ville VPN…</button><button class="primary" id="browse" hidden>Ouvrir le navigateur Kalan</button></div><div class="details"><h3>Trafic du VPN</h3><div><span>Connexions TCP</span><strong>Via Tor</strong></div><div><span>Résolution DNS</span><strong>Via Tor</strong></div><div><span>Autre trafic UDP</span><strong>Bloqué</strong></div></div></div></main>
-<nav><button data-page="atlas" class="selected"><b data-icon="map"></b>Carte</button><button data-page="vpn"><b data-icon="shield"></b>VPN Tor</button></nav>
+<main id="device" hidden><div class="vpnwrap"><h1>Matériel</h1>
+<section class="details guest-hardware"><h2>Machine virtuelle</h2>
+<p>Ce profil définit la carte réseau et l’identifiant SMBIOS d’une machine invitée QEMU. Il prend effet au démarrage de cette machine.</p>
+<dl id="guestValues" hidden><dt>Adresse MAC virtuelle</dt><dd id="guestMac"></dd><dt>UUID matériel virtuel</dt><dd id="guestUuid"></dd></dl>
+<button class="primary" id="newGuest">Créer un profil</button><button class="rowbtn" id="exportGuest" hidden>Exporter le profil JSON</button>
+<form id="guestBoot" hidden><label>Image ISO à démarrer sur ce PC<input id="guestIso" placeholder="Chemin du fichier .iso" required></label><button class="rowbtn" type="submit">Démarrer la machine avec QEMU</button></form>
+<small id="guestNotice" role="status"></small></section>
+<section class="details guest-hardware"><h2>Wi-Fi de cet appareil</h2><p id="wifiGuide">Pour utiliser une MAC aléatoire sur le Galaxy, ouvre les détails du réseau Wi-Fi, puis « Type d’adresse MAC ».</p><button class="rowbtn" id="wifiSettings">Ouvrir les réglages Wi-Fi ↗</button></section>
+</div></main>
+<nav><button data-page="atlas" class="selected"><b data-icon="map"></b>Carte</button><button data-page="vpn"><b data-icon="shield"></b>VPN Tor</button><button data-page="device"><b data-icon="device"></b>Matériel</button></nav>
 <dialog id="sheet"><div class="sheethead"><h2 id="sheetTitle"></h2><button class="iconbtn" id="close" aria-label="Fermer">×</button></div>
 <div id="themePanel" hidden><fieldset class="theme-options"><legend>Apparence</legend>
 <label><input type="radio" name="theme" value="system">Système</label>

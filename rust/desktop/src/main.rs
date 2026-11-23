@@ -26,6 +26,7 @@ use wry::{WebContext, WebView};
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 pub enum EventMsg {
     Command(Value),
+    GuestEnded(bool),
     Progress(u64, u8),
     Ended(u64),
     Verified(u64, String),
@@ -33,6 +34,7 @@ pub enum EventMsg {
 struct App {
     point: Point,
     measurement: browser::Measurement,
+    guest_running: bool,
     speed: i32,
     bridge: String,
     custom: String,
@@ -67,6 +69,7 @@ impl App {
             });
         Self {
             point,
+            guest_running: false,
             measurement: browser::Measurement {
                 accuracy: val["accuracy"]
                     .as_f64()
@@ -162,6 +165,76 @@ impl App {
     ) -> Result<()> {
         let number = |i: usize| args[i].as_f64().ok_or("Nombre manquant");
         match args[0].as_str().unwrap_or("") {
+            "createGuest" => {
+                let profile = kalan_core::hardware::GuestProfile::new()?;
+                ui.evaluate_script(&format!("window.guestCreated({})", json!(profile)))?;
+            }
+            "bootGuest" => {
+                let start = (|| -> Result<std::process::Child> {
+                    if self.guest_running {
+                        return Err("Une machine Kalan est déjà ouverte.".into());
+                    }
+                    let profile =
+                        kalan_core::hardware::GuestProfile::parse(args[1].as_str().unwrap_or(""))?;
+                    let mut cmd =
+                        profile.live_command(Path::new(args[2].as_str().unwrap_or("")))?;
+                    use std::os::windows::process::CommandExt;
+                    cmd.creation_flags(0x08000000);
+                    Ok(cmd.spawn().map_err(|e| if e.kind()==std::io::ErrorKind::NotFound {
+                        std::io::Error::new(e.kind(),"QEMU est introuvable. Installe QEMU et ajoute son dossier au PATH.")
+                    } else {e})?)
+                })();
+                let msg = match start {
+                    Ok(mut child) => {
+                        self.guest_running = true;
+                        let events = events.clone();
+                        std::thread::spawn(move || {
+                            let _ = events.send_event(EventMsg::GuestEnded(
+                                child.wait().is_ok_and(|s| s.success()),
+                            ));
+                        });
+                        "QEMU lancé avec le profil sélectionné.".to_owned()
+                    }
+                    Err(e) => format!("Démarrage impossible. {e}"),
+                };
+                ui.evaluate_script(&format!("window.guestMessage({})", json!(msg)))?;
+            }
+            "exportGuest" => {
+                let result = (|| -> Result<PathBuf> {
+                    let profile =
+                        kalan_core::hardware::GuestProfile::parse(args[1].as_str().unwrap_or(""))?;
+                    let folder = self.state.join("profils");
+                    fs::create_dir_all(&folder)?;
+                    let file = folder.join(format!("{}.json", profile.uuid));
+                    let contents = serde_json::to_vec_pretty(&profile)?;
+                    use std::io::Write;
+                    match fs::OpenOptions::new()
+                        .write(true)
+                        .create_new(true)
+                        .open(&file)
+                    {
+                        Ok(mut out) => {
+                            if let Err(e) = out.write_all(&contents).and_then(|_| out.sync_all()) {
+                                drop(out);
+                                let _ = fs::remove_file(&file);
+                                return Err(e.into());
+                            }
+                        }
+                        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                            if fs::read(&file)? != contents {
+                                return Err("Un fichier différent porte déjà ce nom.".into());
+                            }
+                        }
+                        Err(e) => return Err(e.into()),
+                    }
+                    Ok(file)
+                })();
+                let msg = match result {
+                    Ok(file) => format!("Profil exporté dans {}", file.display()),
+                    Err(e) => format!("Export impossible. {e}"),
+                };
+                ui.evaluate_script(&format!("window.guestMessage({})", json!(msg)))?;
+            }
             "readBrowser" => {
                 let fix = self
                     .browser
@@ -171,7 +244,14 @@ impl App {
                 ui.evaluate_script(&format!("window.browserReading({})", json!(fix)))?;
             }
             "ready" => {}
-            "page" => self.tab = if args[1] == "vpn" { "vpn" } else { "atlas" }.into(),
+            "page" => {
+                self.tab = match args[1].as_str() {
+                    Some("device") => "device",
+                    Some("vpn") => "vpn",
+                    _ => "atlas",
+                }
+                .into()
+            }
             "save" => self.save(),
             "measure" => {
                 let accuracy = number(3)?;
@@ -294,6 +374,7 @@ impl App {
                     self.locate()?;
                 }
                 "vpn" => self.stop(),
+                "wifiSettings" => open_link("ms-settings:network-wifi")?,
                 "google" | "osm" | "ign" | "torHelp" | "bridgeDirectory" | "report"
                 | "licenses" => {
                     let address = match args[1].as_str() {
@@ -407,6 +488,11 @@ fn run() -> Result<()> {
             }
             Event::UserEvent(msg) => {
                 match msg {
+                    EventMsg::GuestEnded(ok) => {
+                        app.guest_running=false;
+                        let message=if ok {"Machine virtuelle arrêtée."} else {"QEMU a quitté en erreur. Vérifie le fichier ISO et la configuration QEMU."};
+                        let _=ui.evaluate_script(&format!("window.guestMessage({})",json!(message)));
+                    }
                     EventMsg::Command(args) => {
                         if let Err(e) = app.command(args, &ui, target, &events) {
                             let _ = ui.evaluate_script(&format!(

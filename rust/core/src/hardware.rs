@@ -32,6 +32,29 @@ impl GuestProfile {
         Ok(Self { mac, uuid })
     }
 
+    /// Boot the selected live image without attaching any host disks.
+    pub fn live_command(&self, iso: &std::path::Path) -> Result<std::process::Command, String> {
+        if !iso
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("iso"))
+            || !iso.is_file()
+        {
+            return Err("Choisis un fichier ISO existant.".into());
+        }
+        let image = iso.canonicalize().map_err(|e| e.to_string())?;
+        let mut cmd = std::process::Command::new("qemu-system-x86_64");
+        cmd.args(self.qemu_args()?)
+            .args(["-m", "1024", "-boot", "d", "-cdrom"])
+            .arg(image);
+        Ok(cmd)
+    }
+
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let profile: Self = serde_json::from_str(text).map_err(|_| "Profil JSON invalide.")?;
+        profile.qemu_args()?;
+        Ok(profile)
+    }
+
     pub fn qemu_args(&self) -> Result<Vec<String>, &'static str> {
         fn hex_fields(value: &str, sep: char, sizes: &[usize]) -> bool {
             let fields: Vec<_> = value.split(sep).collect();

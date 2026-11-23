@@ -32,6 +32,7 @@ public final class Dashboard extends Activity {
             View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
     }
     private ObservedPosition observed;
+    private String pendingGuest;
     private boolean ready, visible, awaitingOverlay;
     private String tab = "atlas";
     private int selectedExit = -1;
@@ -43,6 +44,7 @@ public final class Dashboard extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         AtlasPoint.load(this);
+        if (state != null) pendingGuest = state.getString("pendingGuest");
         observed = new ObservedPosition(this, this::render);
         autoPending = state == null && VpnOptions.prefs(this).getBoolean("auto", false);
         if (state != null) { tab = state.getString("tab", "atlas"); selectedExit = state.getInt("exit", -1); }
@@ -123,6 +125,20 @@ public final class Dashboard extends Activity {
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == 34) {
+            String text = pendingGuest;
+            pendingGuest = null;
+            if (result == RESULT_OK && text != null && data != null && data.getData() != null) {
+                try (java.io.OutputStream out = getContentResolver().openOutputStream(data.getData(), "wt")) {
+                    if (out == null) throw new java.io.IOException();
+                    out.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                } catch (java.io.IOException | SecurityException e) {
+                    message("Écriture du profil impossible."); return;
+                }
+                message("Profil de machine virtuelle exporté.");
+            }
+            return;
+        }
         if(request==19 && result==RESULT_OK && data!=null){
             java.util.ArrayList<String> words=data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
             if(words!=null && !words.isEmpty() && web!=null)web.evaluateJavascript("window.dictatedPlace("+JSONObject.quote(words.get(0))+")",null);
@@ -231,7 +247,7 @@ public final class Dashboard extends Activity {
             render();
             autoConnectIfReady();
         }); }
-        @JavascriptInterface public void page(String name) { runOnUiThread(() -> { tab = "vpn".equals(name) ? "vpn" : "atlas"; }); }
+        @JavascriptInterface public void page(String name) { runOnUiThread(() -> { tab = ("vpn".equals(name) || "device".equals(name)) ? name : "atlas"; }); }
         @JavascriptInterface public void point(double lat, double lon) { runOnUiThread(() -> {
             if (visible) { AtlasPoint.select(Dashboard.this, lat, lon); AtlasPoint.save(); }
         }); }
@@ -248,6 +264,25 @@ public final class Dashboard extends Activity {
                 pm.setComponentEnabledSetting(launcher(alias), android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED, flags);
             render();
         }); }
+        @JavascriptInterface public void createGuest() {
+            String text = Core.createGuest();
+            runOnUiThread(() -> {
+                if (text == null) message("Génération du profil impossible.");
+                else if (web != null) web.evaluateJavascript("window.guestCreated(" + text + ")", null);
+            });
+        }
+        @JavascriptInterface public void exportGuest(String input) {
+            String text = Core.validateGuest(input);
+            runOnUiThread(() -> {
+                if (text == null) { message("Profil de machine virtuelle invalide."); return; }
+                if (pendingGuest != null) return;
+                pendingGuest = text;
+                Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("application/json").putExtra(Intent.EXTRA_TITLE, "kalan-materiel.json");
+                try { startActivityForResult(save, 34); }
+                catch (ActivityNotFoundException e) { pendingGuest = null; message("Sélecteur de fichiers indisponible."); }
+            });
+        }
         @JavascriptInterface public boolean systemDark() { return systemIsDark(); }
         @JavascriptInterface public void theme(String mode) { runOnUiThread(() -> {
             if (!"dark".equals(mode) && !"light".equals(mode) && !"system".equals(mode)) return;
@@ -307,6 +342,10 @@ public final class Dashboard extends Activity {
                 case "developer":
                     try { startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)); }
                     catch (ActivityNotFoundException e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
+                    break;
+                case "wifiSettings":
+                    try { startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS)); }
+                    catch (ActivityNotFoundException e) { message("Réglages Wi-Fi indisponibles."); }
                     break;
                 case "vpnSettings":
                     try { startActivity(new Intent(Settings.ACTION_VPN_SETTINGS)); }
@@ -370,7 +409,7 @@ public final class Dashboard extends Activity {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(changes, f, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(changes, f);
     }
-    @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); out.putString("tab", tab); out.putInt("exit", selectedExit); }
+    @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); out.putString("pendingGuest", pendingGuest); out.putString("tab", tab); out.putInt("exit", selectedExit); }
     @Override public void onBackPressed() {
         web.evaluateJavascript("window.kalanBack()", value -> { if (!"true".equals(value)) super.onBackPressed(); });
     }

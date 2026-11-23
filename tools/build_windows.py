@@ -27,7 +27,9 @@ def main():
     folder = ROOT / "build/Kalan-Windows"
     folder.mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT / "target/release/Kalan.exe", folder / "Kalan.exe")
-    files = ["Kalan.exe"]
+    subprocess.run(["cargo","build","--release","--locked","-p","kalan-core","--bin","kalan-vm"], cwd=ROOT, check=True)
+    shutil.copy2(ROOT / "target/release/kalan-vm.exe", folder / "kalan-vm.exe")
+    files = ["Kalan.exe", "kalan-vm.exe"]
     with tarfile.open(bundle) as tar:
         for name in ["tor/tor.exe","tor/pluggable_transports/lyrebird.exe","docs/lyrebird.txt","docs/tor.txt","docs/libevent.txt","docs/openssl.txt","docs/zlib.txt"]:
             dst_name = "tor/lyrebird.exe" if name.endswith("lyrebird.exe") else name

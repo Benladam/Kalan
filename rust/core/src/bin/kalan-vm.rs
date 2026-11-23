@@ -1,14 +1,14 @@
 use kalan_core::hardware::GuestProfile;
-use std::{env, error::Error, fs, path::Path, process::Command};
+use std::{env, error::Error, fs, path::Path};
 
 fn run() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = env::args_os().skip(1).collect();
-    let usage = "kalan-vm nouveau | arguments profil.json | demarrer profil.json systeme.iso";
+    let usage = "kalan-vm nouveau | arguments profil.json | demarrer profil.json systeme.iso | tester profil.json test.iso";
     match (args.first().and_then(|a| a.to_str()), args.len()) {
         (Some("nouveau"), 1) => {
             println!("{}", serde_json::to_string_pretty(&GuestProfile::new()?)?)
         }
-        (Some(op @ ("arguments" | "demarrer")), n)
+        (Some(op @ ("arguments" | "demarrer" | "tester")), n)
             if n == (if op == "arguments" { 2 } else { 3 }) =>
         {
             let bytes = fs::read(&args[1])?;
@@ -18,15 +18,21 @@ fn run() -> Result<(), Box<dyn Error>> {
             if op == "arguments" {
                 println!("{}", serde_json::to_string(&hardware)?);
             } else {
-                let iso = Path::new(&args[2]).canonicalize()?;
-                if !iso.is_file() {
-                    return Err("Image ISO introuvable.".into());
+                let mut cmd = profile.live_command(Path::new(&args[2]))?;
+                if op == "tester" {
+                    cmd.args([
+                        "-accel",
+                        "tcg",
+                        "-display",
+                        "none",
+                        "-monitor",
+                        "none",
+                        "-serial",
+                        "stdio",
+                        "-no-reboot",
+                    ]);
                 }
-                let status = Command::new("qemu-system-x86_64")
-                    .args(hardware)
-                    .args(["-m", "1024", "-boot", "d", "-cdrom"])
-                    .arg(iso)
-                    .status()?;
+                let status = cmd.status()?;
                 if !status.success() {
                     return Err(format!("QEMU a quitté avec {status}").into());
                 }

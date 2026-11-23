@@ -1,6 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const paths = {
+  device:'M6 6h12v12H6z M9 2v4 M15 2v4 M9 18v4 M15 18v4 M2 9h4 M2 15h4 M18 9h4 M18 15h4 M10 10h4v4h-4z',
   theme:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0 M12 4v16 M12 7a5 5 0 0 1 0 10',
   map:'M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2z M9 3v15 M15 6v15',
   pin:'M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0z M14.2 10a2.2 2.2 0 1 1-4.4 0 2.2 2.2 0 1 1 4.4 0',
@@ -107,7 +108,7 @@ function drawRaster(name){
 function page(name, notify=true) {
   if(currentPage===name)return;
   releaseStick(); currentPage=name;
-  $('atlas').hidden=name!=='atlas'; $('vpn').hidden=name!=='vpn';
+  $('atlas').hidden=name!=='atlas'; $('vpn').hidden=name!=='vpn'; $('device').hidden=name!=='device';
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('selected',b.dataset.page===name));
   if(name==='atlas' && map)requestAnimationFrame(()=>map.invalidateSize());
   if(notify)Kalan.page(name);
@@ -211,7 +212,7 @@ function mountJoystick(){
 }
 const releaseStick=window.desktopKalan?()=>{}:mountJoystick();
 window.releaseStick=releaseStick;
-window.kalanBack=()=>{if($('sheet').open){$('sheet').close();return true;}if(currentPage==='vpn'){page('atlas');return true;}return false;};
+window.kalanBack=()=>{if($('sheet').open){$('sheet').close();return true;}if(currentPage!=='atlas'){page('atlas');return true;}return false;};
 let exitPlan;
 function filterExits(){
   const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();

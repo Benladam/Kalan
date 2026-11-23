@@ -3,16 +3,40 @@ on: workflow_dispatch
 permissions:
   contents: read
 jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construire la version Windows
+        run: python tools/build_windows.py
+      - name: Préparer la vérification WebView2
+        run: python -m pip install playwright==1.55.0
+      - name: Exporter le profil depuis Kalan
+        run: python tools/test_windows_profile.py profil.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: profil-windows
+          path: profil.json
+          retention-days: 1
+      - name: Vérifier la position et la sortie Tor du navigateur
+        run: python tools/test_windows_profile.py profil-navigateur.json --browser
   guest:
+    needs: windows
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Construire le générateur de profils
+      - uses: actions/download-artifact@v4
+        with:
+          name: profil-windows
+          path: input
+      - name: Construire le lanceur de Kalan
         run: cargo build --release --locked -p kalan-core --bin kalan-vm
       - name: Préparer QEMU et un noyau Linux invité
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends qemu-system-x86 linux-image-virtual busybox-static cpio zstd
-      - name: Lire la MAC et le UUID de deux machines invitées
-        run: bash tools/test_guest_hardware.sh
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 linux-image-virtual busybox-static cpio zstd xorriso isolinux syslinux-common
+      - name: Démarrer les ISO et lire les valeurs depuis chaque invité
+        run: bash tools/test_guest_hardware.sh input/profil.json

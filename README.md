@@ -27,6 +27,16 @@ Les fonctions observées, les différences entre les plateformes et les limites 
 
 Sur PC, déplace le repère en cliquant sur la carte, en recherchant une ville ou en lisant un trajet. Le bouton bleu peut demander la position de Windows. Pendant une simulation, il affiche la mesure du navigateur Kalan lorsque le site ouvert a obtenu la permission de localisation. Une fenêtre fermée ou un site sans permission laisse la mesure en attente. Le joystick est disponible sur Android.
 
+## Profils matériels de machine virtuelle
+
+Dans **Matériel**, **Créer un profil** génère une MAC locale unicast et un UUID SMBIOS v4. Le profil reste disponible à la réouverture de Kalan. L’export JSON sur Android passe par le sélecteur de fichiers du système. Windows l’enregistre dans le dossier `Kalan/profils` des données locales de l’application.
+
+Sur un PC équipé de QEMU x86-64 dans le PATH, saisis le chemin d’une image ISO amorçable dans cet onglet pour démarrer avec ce profil. Le lanceur utilise un réseau virtuel isolé, un lecteur de CD virtuel et une session sans disque persistant. Pour transférer un profil exporté depuis Android, la version Windows fournit aussi `kalan-vm.exe demarrer profil.json systeme.iso`.
+
+Le système invité peut lire la MAC sur sa propre interface réseau et l’UUID SMBIOS dans sa table DMI. Ces deux valeurs appartiennent à la VM. Pour la MAC Wi-Fi du téléphone ou du PC physique, le bouton **Ouvrir les réglages Wi-Fi** donne accès à la randomisation proposée par le système et le pilote. Les identifiants physiques comme l’IMEI ou le numéro de série du matériel gardent leurs valeurs. Le GPS et la sortie Tor se règlent dans les onglets **Carte** et **VPN Tor**.
+
+Le workflow manuel **Vérifier le matériel virtuel de Kalan** teste sur des machines GitHub hébergées. Il exporte un profil dans l’interface Windows, lit les valeurs dans deux invités Linux et vérifie séparément la position et la sortie Tor du navigateur Kalan.
+
 ## Ville de sortie Tor
 
 Kalan cherche une ville correspondant au repère GPS lors de la connexion. Si le catalogue propose des relais de cette ville, Kalan demande leurs empreintes à Tor. Sinon, choisis une ville, un pays ou laisse Tor sélectionner les circuits. Un pays utilise jusqu’à 128 relais de son catalogue. Déplacer le repère après la connexion conserve la sortie demandée jusqu’à la prochaine connexion.

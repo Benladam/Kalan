@@ -164,3 +164,25 @@ pub extern "system" fn Java_fr_kalan_mobile_Core_directions(
     };
     string(&env, url.unwrap_or_default())
 }
+
+#[no_mangle]
+pub extern "system" fn Java_fr_kalan_mobile_Core_createGuest(env: JNIEnv, _: JClass) -> jstring {
+    let result = kalan_core::hardware::GuestProfile::new()
+        .ok()
+        .and_then(|p| serde_json::to_string(&p).ok());
+    result.map_or(ptr::null_mut(), |s| string(&env, s))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_fr_kalan_mobile_Core_validateGuest(
+    mut env: JNIEnv,
+    _: JClass,
+    input: JString,
+) -> jstring {
+    let result = env
+        .get_string(&input)
+        .ok()
+        .and_then(|text| kalan_core::hardware::GuestProfile::parse(&String::from(text)).ok())
+        .and_then(|p| serde_json::to_string_pretty(&p).ok());
+    result.map_or(ptr::null_mut(), |s| string(&env, s))
+}

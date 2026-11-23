@@ -264,3 +264,32 @@ document.getElementById('routePlay').onclick=()=>{
   if(!state.following)map.panTo(routePoints[0],{animate:false});
   Kalan.route(state.following?'[]':JSON.stringify(routePoints));$('sheet').close();
 };
+
+// Only generated guest identifiers are retained in the panel's local storage.
+let guestProfile = readLocal('guestHardware', null);
+function showGuest(profile) {
+  guestProfile = profile;
+  const available = !!profile?.mac && !!profile?.uuid;
+  document.getElementById('guestValues').hidden = !available;
+  document.getElementById('exportGuest').hidden = !available;
+  document.getElementById('guestBoot').hidden = !available || !window.desktopKalan;
+  document.getElementById('guestMac').textContent = available ? profile.mac : '';
+  document.getElementById('guestUuid').textContent = available ? profile.uuid : '';
+  document.getElementById('newGuest').textContent = available ? 'Créer un autre profil' : 'Créer un profil';
+}
+window.guestCreated = profile => {
+  saveLocal('guestHardware', profile);
+  showGuest(profile);
+  window.guestMessage('Profil prêt à exporter.');
+};
+window.guestMessage = text => { document.getElementById('guestNotice').textContent = text; };
+document.getElementById('newGuest').onclick = () => Kalan.createGuest();
+document.getElementById('exportGuest').onclick = () => Kalan.exportGuest(JSON.stringify(guestProfile));
+document.getElementById('wifiSettings').onclick = () => Kalan.action('wifiSettings');
+if (window.desktopKalan) document.getElementById('wifiGuide').textContent =
+  'Windows propose les adresses matérielles aléatoires dans les réglages Wi-Fi si la carte réseau les prend en charge.';
+document.getElementById('guestBoot').onsubmit = event => {
+  event.preventDefault();
+  Kalan.bootGuest(JSON.stringify(guestProfile), document.getElementById('guestIso').value.trim());
+};
+showGuest(guestProfile);

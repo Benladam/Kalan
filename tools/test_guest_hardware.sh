@@ -43,21 +43,34 @@ chmod 755 "$stage/init"
 (cd "$stage" && find . -print0 | cpio --null -o -H newc --quiet | gzip -1) > "$work/probe.cpio.gz"
 # Ubuntu's kernels in /boot can be root-readable only.
 sudo install -m 0644 "$kernel" "$work/kernel"
-python3 - "$work" <<'PY'
+iso=$work/iso
+mkdir -p "$iso/isolinux"
+cp /usr/lib/ISOLINUX/isolinux.bin /usr/lib/syslinux/modules/bios/ldlinux.c32 "$iso/isolinux/"
+mv "$work/kernel" "$iso/kernel"
+mv "$work/probe.cpio.gz" "$iso/initrd"
+cat > "$iso/isolinux/isolinux.cfg" <<'CFG'
+DEFAULT probe
+PROMPT 0
+TIMEOUT 1
+LABEL probe
+  KERNEL /kernel
+  APPEND initrd=/initrd console=ttyS0 quiet rdinit=/init panic=1
+CFG
+xorriso -as mkisofs -quiet -b isolinux/isolinux.bin -c isolinux/boot.cat -no-emul-boot -boot-load-size 4 -boot-info-table -o "$work/guest.iso" "$iso"
+python3 - "$work" "${1:-}" <<'PY'
 import json, os, re, subprocess, sys
 from pathlib import Path
 work = Path(sys.argv[1])
 cli = Path("target/release/kalan-vm").resolve()
 observations = []
 for label in ("A", "B"):
-    profile = json.loads(subprocess.check_output([cli, "nouveau"]))
+    if label == "A" and sys.argv[2]:
+        profile = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
+    else:
+        profile = json.loads(subprocess.check_output([cli, "nouveau"]))
     file = work / f"{label}.json"
     file.write_text(json.dumps(profile))
-    args = json.loads(subprocess.check_output([cli, "arguments", file]))
-    proc = subprocess.run(["qemu-system-x86_64", *args, "-accel", "tcg", "-m", "512",
-                           "-display", "none", "-serial", "stdio", "-monitor", "none", "-no-reboot",
-                           "-kernel", work/"kernel", "-initrd", work/"probe.cpio.gz", "-append",
-                           "console=ttyS0 quiet rdinit=/init panic=1"],
+    proc = subprocess.run([cli, "tester", file, work/"guest.iso"],
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120, check=True)
     log = proc.stdout.decode(errors="replace")
     matched = re.findall(r"(?m)^KALAN_GUEST ([0-9a-f:]{17}) ([0-9a-fA-F-]{36})\s*$", log)
