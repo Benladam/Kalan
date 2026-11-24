@@ -1,0 +1,36 @@
+// Loaded only by the Windows integration-test build.
+(async () => {
+  const wait = async (test, label, ms = 15000) => {
+    const until = Date.now() + ms;
+    while (!test()) {
+      if (Date.now() >= until) throw new Error(label);
+      await new Promise(done => setTimeout(done, 200));
+    }
+  };
+  try {
+    await wait(() => typeof state !== 'undefined' && state, 'Initialisation de la carte');
+    document.querySelector('nav [data-page=device]').click();
+    $('newGuest').click();
+    await wait(() => !$('exportGuest').hidden, 'Création du profil');
+    const profile = {mac:$('guestMac').textContent, uuid:$('guestUuid').textContent};
+    $('exportGuest').click();
+    await wait(() => $('guestNotice').textContent.includes('Profil exporté'), 'Export du profil');
+    Kalan.smokeEvent('profile', profile);
+    document.querySelector('nav [data-page=atlas]').click();
+    $('gps').click();
+    await wait(() => state.gps, 'Activation GPS');
+    document.querySelector('nav [data-page=vpn]').click();
+    $('chooseExit').click();
+    await wait(() => $('sheet').open && !$('exitPanel').hidden, 'Liste des sorties');
+    $('exitList').value='-1';
+    $('exitPanel').requestSubmit();
+    await wait(() => state.route > 0, 'Connexion Tor · '+state.network, 180000);
+    $('address').value='https://check.torproject.org/api/ip';
+    $('browse').click();
+    await wait(() => state.browserOpen, 'Ouverture du navigateur');
+    const poll = setInterval(() => Kalan.smokeRead(), 1200);
+    setTimeout(() => clearInterval(poll), 90000);
+  } catch (error) {
+    Kalan.smokeEvent('error', String(error) + ' · ' + (state?.network || ''));
+  }
+})();

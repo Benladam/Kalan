@@ -6,6 +6,9 @@ license.workspace = true
 [[bin]]
 name = "Kalan"
 path = "src/main.rs"
+[features]
+ui-smoke = []
+
 [dependencies]
 kalan-core = { path = "../core" }
 serde_json = "1"

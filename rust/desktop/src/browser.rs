@@ -137,3 +137,23 @@ impl Browser {
         })
     }
 }
+
+#[cfg(feature = "ui-smoke")]
+pub fn smoke_observation(view: &WebView) -> Result<Option<serde_json::Value>, Box<dyn Error>> {
+    let origin = "https://check.torproject.org";
+    let check = cdp(view, "Runtime.evaluate", json!({
+        "expression": r#"location.origin === 'https://check.torproject.org' && /"IsTor"\s*:\s*true/.test(document.body?.innerText || '')"#,
+        "returnByValue": true
+    }))?;
+    if check.pointer("/result/value").and_then(|value| value.as_bool()) != Some(true) {
+        return Ok(None);
+    }
+    cdp(view, "Browser.grantPermissions", json!({"origin":origin,"permissions":["geolocation"]}))?;
+    let result = cdp(view, "Runtime.evaluate", json!({
+        "expression": "new Promise((ok,fail)=>navigator.geolocation.getCurrentPosition(p=>ok([p.coords.latitude,p.coords.longitude]),e=>fail(Error(e.message)),{timeout:7000}))",
+        "awaitPromise": true,
+        "returnByValue": true
+    }))?;
+    Ok(result.pointer("/result/value").filter(|p| p.is_array())
+        .map(|p| json!({"tor":true,"coordinates":p})))
+}

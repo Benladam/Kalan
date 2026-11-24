@@ -243,7 +243,27 @@ impl App {
                     .and_then(|b| browser::observed(&b.view));
                 ui.evaluate_script(&format!("window.browserReading({})", json!(fix)))?;
             }
-            "ready" => {}
+            "ready" => {
+                #[cfg(feature = "ui-smoke")]
+                ui.evaluate_script(include_str!("../../../tools/windows-smoke.js"))?;
+            }
+            #[cfg(feature = "ui-smoke")]
+            "smokeEvent" => {
+                let file = match args[1].as_str() {
+                    Some("profile") => "display.json",
+                    Some("error") => "failure.json",
+                    _ => return Err("Résultat de test inconnu".into()),
+                };
+                fs::write(self.state.join(file), serde_json::to_vec(&args[2])?)?;
+            }
+            #[cfg(feature = "ui-smoke")]
+            "smokeRead" => {
+                if let Some(b) = &self.browser {
+                    if let Some(value) = browser::smoke_observation(&b.view)? {
+                        fs::write(self.state.join("observed.json"), serde_json::to_vec(&value)?)?;
+                    }
+                }
+            }
             "page" => {
                 self.tab = match args[1].as_str() {
                     Some("device") => "device",
