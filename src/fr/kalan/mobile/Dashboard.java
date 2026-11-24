@@ -22,7 +22,7 @@ public final class Dashboard extends Activity {
     }
     private void applyTheme(String mode) {
         boolean dark = "dark".equals(mode) || ("system".equals(mode) && systemIsDark());
-        int paper = dark ? 0xff17161e : 0xfffaf9f5;
+        int paper = dark ? 0xff17292b : 0xfffffefa;
         setTheme(dark ? android.R.style.Theme_Material_NoActionBar : android.R.style.Theme_Material_Light_NoActionBar);
         web.setBackgroundColor(paper);
         frame.setBackgroundColor(paper);
