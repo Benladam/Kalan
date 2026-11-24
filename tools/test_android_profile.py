@@ -4,6 +4,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 from zipfile import ZipFile
 
@@ -24,7 +25,7 @@ def main():
             subprocess.run(list(map(str,args)), cwd=work, check=True)
 
         run("javac", "-encoding", "UTF-8", "-source", "8", "-target", "8", "-bootclasspath",
-            os.pathsep.join(map(str,(platform, tools / "core-lambda-stubs.jar"))), "-d", classes, source.resolve())
+            os.pathsep.join(map(str,(platform, tools / "core-lambda-stubs.jar"))), "-d", classes, source.resolve(), source.with_name("NetworkProbe.java").resolve())
         with ZipFile(work / "test.jar", "w") as jar:
             for f in classes.rglob("*.class"): jar.write(f, f.relative_to(classes))
         run("java", "-cp", tools / "lib/d8.jar", "com.android.tools.r8.D8", "--min-api", "31",
@@ -32,18 +33,23 @@ def main():
         (work / "AndroidManifest.xml").write_text(
             '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="fr.kalan.validation">'
             '<uses-sdk android:minSdkVersion="31" android:targetSdkVersion="35"/>'
-            '<application android:label="Vérification Kalan"/>'
+            '<uses-permission android:name="android.permission.INTERNET"/>'
+            '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>'
+            '<application android:label="Vérification Kalan"><activity android:name=".NetworkProbe" '
+            'android:exported="true"/></application>'
             '<instrumentation android:name=".Smoke" android:targetPackage="fr.kalan.mobile"/></manifest>',
             encoding="utf-8")
         run(tools / "aapt2", "link", "-I", platform, "--manifest", "AndroidManifest.xml", "-o", "test.apk")
         with ZipFile(work / "test.apk", "a") as apk: apk.write(work / "classes.dex", "classes.dex")
         run("java", "-jar", tools / "lib/apksigner.jar", "sign", "--ks", key, "--ks-key-alias", "kalan",
             "--ks-pass", "pass:android", "--out", "signed.apk", "test.apk")
-        run("adb", "install", "signed.apk")
-        probe = subprocess.check_output(["adb","shell","am","instrument","-w","fr.kalan.validation/.Smoke"],
-                                        text=True,timeout=240)
+        run("adb", "install", "-r", "signed.apk")
+        mode = "tor" if "--tor" in sys.argv else "profile"
+        probe = subprocess.check_output(["adb","shell","am","instrument","-w","-e","mode",mode,"fr.kalan.validation/.Smoke"],
+                                        text=True,timeout=300)
         print(probe,flush=True)
         if "outcome=PASS" not in probe: raise RuntimeError("Le contrôle Android a échoué.")
+        if mode == "tor": return
         profile = json.loads(re.search(r"(?m)^INSTRUMENTATION_RESULT: profile=(.+)", probe).group(1))
         Path("profil-android.json").write_text(json.dumps(profile),encoding="utf-8")
 

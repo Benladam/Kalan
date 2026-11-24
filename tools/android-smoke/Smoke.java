@@ -45,7 +45,37 @@ public final class Smoke extends Instrumentation {
         throw new Exception("Condition expirée : " + condition);
     }
 
-    @Override public void onCreate(Bundle args) { super.onCreate(args); start(); }
+    private boolean testVpn;
+
+    @Override public void onCreate(Bundle args) {
+        super.onCreate(args);
+        testVpn = "tor".equals(args.getString("mode"));
+        start();
+    }
+
+    private void verifyVpn(Bundle result) throws Exception {
+        js("document.querySelector('nav [data-page=vpn]').click(); $('chooseExit').click()");
+        until("$('sheet').open && !$('exitPanel').hidden", 15);
+        js("$('exitList').value='-1'; $('exitPanel').requestSubmit()");
+        until("state.route > 0", 180);
+        CountDownLatch finished = new CountDownLatch(1);
+        AtomicReference<Bundle> observation = new AtomicReference<>();
+        ResultReceiver reply = new ResultReceiver(null) {
+            @Override protected void onReceiveResult(int code, Bundle data) {
+                observation.set(data);
+                finished.countDown();
+            }
+        };
+        Intent probe = new Intent().setClassName("fr.kalan.validation","fr.kalan.validation.NetworkProbe");
+        probe.putExtra("reply",reply);
+        activity.startActivity(probe);
+        if (!finished.await(65, TimeUnit.SECONDS)) throw new Exception("Sonde HTTPS expirée");
+        Bundle actual = observation.get();
+        if (!actual.getBoolean("vpn") || !actual.getBoolean("tor"))
+            throw new Exception("VPN=" + actual.getBoolean("vpn") + ", IsTor=" + actual.getBoolean("tor")
+                + ", HTTPS=" + actual.getString("error"));
+        result.putString("network","Android TRANSPORT_VPN=true, check.torproject.org IsTor=true");
+    }
 
     @Override public void onStart() {
         Bundle result = new Bundle();
@@ -55,6 +85,12 @@ public final class Smoke extends Instrumentation {
             activity = startActivitySync(open);
             runOnMainSync(() -> web = webView(activity.getWindow().getDecorView()));
             until("typeof state !== 'undefined' && !!state", 60);
+            if (testVpn) {
+                verifyVpn(result);
+                result.putString("outcome","PASS");
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
             js("document.querySelector('nav [data-page=device]').click(); $('newGuest').click()");
             until("!$('exportGuest').hidden", 10);
             JSONObject shown = new JSONObject(js("({mac:$('guestMac').textContent,uuid:$('guestUuid').textContent})"));
