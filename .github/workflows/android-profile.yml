@@ -23,6 +23,7 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
           sudo chmod a+rw /dev/kvm
           echo no | avdmanager create avd --name KalanCheck --package "system-images;android-35;google_apis;x86_64" --device pixel_6
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --uninstall "ndk;27.2.12479018"
           df -h "$HOME"
           nohup "$ANDROID_HOME/emulator/emulator" -avd KalanCheck -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -memory 2048 -partition-size 2048 > "$RUNNER_TEMP/emulator.log" 2>&1 < /dev/null &
           emulator_pid=$!

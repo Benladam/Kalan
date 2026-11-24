@@ -34,7 +34,7 @@ jobs:
           path: target/release
           key: ${{ steps.cache.outputs.cache-primary-key }}
       - name: Préparer la vérification WebView2
-        run: python -m pip install playwright==1.55.0
+        run: python -m pip install playwright==1.55.0 psutil
       - name: Exporter le profil depuis Kalan
         run: python tools/test_windows_profile.py profil.json
       - uses: actions/upload-artifact@v4

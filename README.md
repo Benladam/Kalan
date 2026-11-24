@@ -11,7 +11,7 @@ Kalan associe une carte de simulation GPS et Tor. Le déplacement, les trajets, 
 
 ## Apparence et mesures GPS
 
-Le bouton **Thème de Kalan** se trouve en haut des deux écrans. Choisis **Système**, **Clair** ou **Sombre**. Sur Android, le même panneau permet de choisir l’icône Kalan, Atlas, Nuit ou Relief. Le style Plan, Nuit ou Aérien du fond de carte se règle séparément.
+Le bouton **Thème de Kalan** se trouve dans la barre du haut. Choisis **Système**, **Clair** ou **Sombre**. Sur Android, le même panneau permet de choisir l’icône Kalan, Atlas, Nuit ou Relief. Le style Plan, Nuit ou Aérien du fond de carte se règle séparément.
 
 Dans **Options de localisation → Mesure simulée**, indique une précision horizontale et, si nécessaire, une altitude en mètres. Effacer l’altitude retire cette valeur de la configuration. Le point bleu affiche les valeurs renvoyées par Android ou par le navigateur Kalan. En lecture de trajet sur Android, le cap suit le segment parcouru.
 
@@ -26,6 +26,12 @@ Les fonctions observées, les différences entre les plateformes et les limites 
 3. Saisis une URL HTTPS et ouvre **Navigateur Kalan**. Si le site demande ta position, utilise le dialogue d’autorisation. La simulation s’applique à cette fenêtre et l’arrêt de Tor la ferme.
 
 Sur PC, déplace le repère en cliquant sur la carte, en recherchant une ville ou en lisant un trajet. Le bouton bleu peut demander la position de Windows. Pendant une simulation, il affiche la mesure du navigateur Kalan lorsque le site ouvert a obtenu la permission de localisation. Une fenêtre fermée ou un site sans permission laisse la mesure en attente. Le joystick est disponible sur Android.
+
+## Sessions et trajets
+
+Dans **Carte → Sessions**, donne un nom à la configuration affichée et choisis la règle de sortie Tor. Kalan garde sur cet appareil le repère, le zoom, le style, la vitesse et cette règle. **Appliquer** replace le repère. Si la simulation GPS est active, elle suit la nouvelle position. **Appliquer et connecter Tor** demande aussi la connexion avec la règle choisie. Une session « près du repère » ouvre le choix des sorties lorsque la ville manque au catalogue.
+
+Dans **Rechercher**, le trajet affiche sa longueur et sa durée estimée à la vitesse de simulation. La durée suit les changements de vitesse et le calcul utilise le tracé actuellement affiché.
 
 ## Profils matériels de machine virtuelle
 

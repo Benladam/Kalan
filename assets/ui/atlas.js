@@ -1,6 +1,8 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const paths = {
+  search:'M16 16l5 5 M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
+  bookmark:'M6 3h12v18l-6-4-6 4z',
   device:'M6 6h12v12H6z M9 2v4 M15 2v4 M9 18v4 M15 18v4 M2 9h4 M2 15h4 M18 9h4 M18 15h4 M10 10h4v4h-4z',
   theme:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0 M12 4v16 M12 7a5 5 0 0 1 0 10',
   map:'M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2z M9 3v15 M15 6v15',
@@ -109,7 +111,11 @@ function page(name, notify=true) {
   if(currentPage===name)return;
   releaseStick(); currentPage=name;
   $('atlas').hidden=name!=='atlas'; $('vpn').hidden=name!=='vpn'; $('device').hidden=name!=='device';
-  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('selected',b.dataset.page===name));
+  document.querySelectorAll('nav button').forEach(button=>{
+    const selected=button.dataset.page===name;
+    button.classList.toggle('selected',selected);
+    if(selected)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
+  });
   if(name==='atlas' && map)requestAnimationFrame(()=>map.invalidateSize());
   if(notify)Kalan.page(name);
 }
@@ -135,6 +141,7 @@ window.updateKalan=function(s){
   $('quickVpn').classList.toggle('on',s.route>0);
   $('quickVpn').querySelector('span').textContent=s.route>0?'Tor connecté':s.vpn?'VPN actif':'Tor déconnecté';
   $('vpnStatus').textContent=s.network;
+  document.querySelector('.vpncard').classList.toggle('online',s.route>0);
   $('exitInfo').textContent=s.exit || 'La connexion cherche une sortie dans la ville du repère.';
   $('chooseExit').hidden=s.vpn;
   $('browse').hidden=!(window.desktopKalan && s.route>0);
@@ -250,7 +257,8 @@ if(window.desktopKalan){
   $('developer').hidden=true;$('overlay').hidden=true;
   $('speedTitle').textContent='Vitesse de lecture du trajet';
   $('optionPanel').querySelector('p').textContent='La simulation fournit la position à la fenêtre de navigation Kalan sur ce PC.';
-  document.querySelector('.details:last-child h3').textContent='Trafic du navigateur Kalan';
+  $('trafficTitle').textContent='Trafic du navigateur Kalan';
+  $('vpnScope').textContent='Fenêtre de navigation Kalan';
   const status=document.createElement('p');status.id='pcError';status.setAttribute('role','alert');$('exitInfo').after(status);
   window.showKalanError=msg=>{status.textContent=msg;page('vpn');};
 }

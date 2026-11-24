@@ -37,6 +37,32 @@ def runner_debug_ports():
 
 
 def endpoint(port):
+    import psutil
+    root = CURRENT_TEST_ROOT / "Kalan"
+    group = "atlas-profile" if port == 19222 else "browser-*"
+    for _ in range(40):
+        for profile in root.glob(group):
+            files = list(profile.rglob("DevToolsActivePort"))
+            if files:
+                return "http://127.0.0.1:" + files[0].read_text().splitlines()[0]
+            for proc in psutil.process_iter(["name", "cmdline"]):
+                if (proc.info["name"] or "").lower() != "msedgewebview2.exe":
+                    continue
+                args = proc.info["cmdline"] or []
+                if not any(str(profile).lower() in arg.lower() for arg in args):
+                    continue
+                try:
+                    ports = [c.laddr.port for c in proc.net_connections("tcp") if c.status == "LISTEN"]
+                except (psutil.NoSuchProcess, psutil.AccessDenied):
+                    continue
+                for candidate in ports:
+                    try:
+                        base = f"http://127.0.0.1:{candidate}"
+                        with urllib.request.urlopen(base + "/json/list", timeout=1) as reply:
+                            if any(t.get("type") == "page" for t in json.load(reply)): return base
+                    except (ValueError, OSError):
+                        pass
+        time.sleep(0.5)
     url = f"http://127.0.0.1:{port}"
     for _ in range(120):
         try:
@@ -86,8 +112,10 @@ def verify_browser(page, pw, select_port):
 
 
 def main(select_port):
-    root = Path(tempfile.mkdtemp(prefix="kalan-runner-"))
-    env = {**os.environ, "LOCALAPPDATA": str(root)}
+    global CURRENT_TEST_ROOT
+    root = CURRENT_TEST_ROOT = Path(tempfile.mkdtemp(prefix="kalan-runner-"))
+    env = {**os.environ, "LOCALAPPDATA": str(root),
+           "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": "--remote-debugging-port=0 --force-renderer-accessibility"}
     exe = Path("build/Kalan-Windows/Kalan.exe").resolve()
     runtime_root = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft/EdgeWebView/Application"
     versions = sorted(runtime_root.glob("*/msedgewebview2.exe"), key=lambda p: p.stat().st_mtime)

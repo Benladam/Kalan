@@ -30,7 +30,8 @@ fixForm.onsubmit = event => {
 };
 function drawRoute(){
   if(routeLine)routeLine.remove();
-  routeLine=L.polyline(routePoints,{color:'#7048c1',weight:4}).addTo(map);
+  routeLine=L.polyline(routePoints,{color:'#007f73',weight:4}).addTo(map);
+  updateRouteStats();
 }
 window.drawRoute=drawRoute;
 window.addRoutePoint=p=>{
@@ -82,6 +83,7 @@ function requestRenew(action) {
 }
 window.showCircuits=text=>showInfo('Circuits Tor',text,'Demander de nouveaux circuits',()=>requestRenew(()=>Kalan.circuits(true)));
 window.refreshFeatures=(s,old)=>{
+  if (!old || old.speed !== s.speed) updateRouteStats();
   if (!old || old.accuracy !== s.accuracy || old.altitude !== s.altitude) {
     $('fixAccuracy').value = s.accuracy;
     $('fixAltitude').value = s.altitude ?? '';
@@ -293,3 +295,117 @@ document.getElementById('guestBoot').onsubmit = event => {
   Kalan.bootGuest(JSON.stringify(guestProfile), document.getElementById('guestIso').value.trim());
 };
 showGuest(guestProfile);
+
+function updateRouteStats() {
+  const output = document.getElementById('routeStats');
+  output.hidden = routePoints.length < 2;
+  if (output.hidden || !state) return;
+  let meters = 0;
+  for (let i = 1; i < routePoints.length; i++) {
+    meters += L.latLng(routePoints[i - 1]).distanceTo(routePoints[i]);
+  }
+  const format = new Intl.NumberFormat(document.documentElement.lang, {maximumFractionDigits: 1});
+  const distance = meters < 1000 ? Math.round(meters) + ' m' : format.format(meters / 1000) + ' km';
+  const minutes = Math.ceil(meters / state.speed / 60);
+  const time = minutes >= 60 ? Math.floor(minutes / 60) + ' h ' + minutes % 60 + ' min' : minutes + ' min';
+  output.textContent = distance + ' · ' + time + ' à la vitesse de simulation';
+}
+
+const sessionKey = 'kalan.sessions.v1';
+function savedSessions() {
+  const list = readLocal(sessionKey, []);
+  if (!Array.isArray(list)) return [];
+  return list.filter(s => s && typeof s.name === 'string' && s.name.length > 0 && s.name.length <= 48 &&
+    Number.isFinite(s.lat) && Math.abs(s.lat) <= 90 && Number.isFinite(s.lon) && Math.abs(s.lon) <= 180 &&
+    Number.isInteger(s.speed) && s.speed >= 1 && s.speed <= 80 &&
+    Number.isInteger(s.zoom) && s.zoom >= 2 && s.zoom <= 19 &&
+    ['plan','night','aerial'].includes(s.style) && ['near','auto'].includes(s.exit));
+}
+
+function storeSessions(list) {
+  try {
+    localStorage.setItem(sessionKey, JSON.stringify(list));
+    return true;
+  } catch {
+    $('sessionFeedback').textContent = 'Stockage local indisponible. La modification a échoué.';
+    return false;
+  }
+}
+
+function sessionDescription(s) {
+  return s.lat.toFixed(4) + '°, ' + s.lon.toFixed(4) + '° · ' + labels[s.style] + ' · ' +
+    new Intl.NumberFormat('fr', {maximumFractionDigits:1}).format(s.speed * speedFactor()) +
+    ($('speedUnit').value === 'mph' ? ' mph' : ' km/h');
+}
+
+function applySession(s, connect) {
+  if (connect && state.vpn) {
+    $('sessionFeedback').textContent = 'Arrête la connexion Tor en cours pour choisir une autre sortie.';
+    return;
+  }
+  drawing = false;
+  follow = true;
+  Kalan.point(s.lat, s.lon);
+  Kalan.speed(s.speed);
+  Kalan.style(s.style);
+  map.setView([s.lat, s.lon], s.zoom, {animate:false});
+  $('sheet').close();
+  notice('Session appliquée · ' + s.name);
+  if (connect) {
+    if (s.exit === 'auto') Kalan.connect(-1);
+    else Kalan.plan(s.lat, s.lon, false);
+  }
+}
+
+function renderSessions() {
+  const host = $('sessionList');
+  const list = savedSessions();
+  host.replaceChildren();
+  if (!list.length) {
+    host.textContent = 'Aucune session enregistrée.';
+    return;
+  }
+  for (const session of list) {
+    const card = document.createElement('article');
+    const name = document.createElement('h4');
+    name.textContent = session.name;
+    const summary = document.createElement('p');
+    summary.textContent = sessionDescription(session) + ' · ' +
+      (session.exit === 'near' ? 'Tor près du repère' : 'Sortie automatique');
+    const actions = document.createElement('div');
+    const remove = buttonRow('Supprimer', () => {
+      if (storeSessions(savedSessions().filter(s => s.name !== session.name))) {
+        renderSessions();
+        $('sessionFeedback').textContent = 'Session supprimée · ' + session.name;
+      }
+    });
+    actions.append(buttonRow('Appliquer', () => applySession(session, false)),
+      buttonRow('Appliquer et connecter Tor', () => applySession(session, true)), remove);
+    card.append(name, summary, actions);
+    host.append(card);
+  }
+}
+
+document.getElementById('openSessions').onclick = () => {
+  $('sessionFeedback').textContent = '';
+  $('sessionSummary').textContent = sessionDescription(state);
+  renderSessions();
+  openPanel('sessionsPanel', 'Mes sessions');
+};
+document.getElementById('saveSession').onsubmit = event => {
+  event.preventDefault();
+  const name = $('sessionName').value.trim();
+  const list = savedSessions();
+  if (!name || list.some(s => s.name.toLocaleLowerCase('fr') === name.toLocaleLowerCase('fr'))) {
+    $('sessionFeedback').textContent = name ? 'Ce nom existe déjà.' : 'Indique un nom pour la session.';
+    $('sessionName').focus();
+    return;
+  }
+  const entry = {name, lat:state.lat, lon:state.lon, speed:state.speed,
+    zoom:map.getZoom(), style:state.style, exit:$('sessionExit').value};
+  if (storeSessions([...list, entry])) {
+    $('sessionName').value = '';
+    renderSessions();
+    $('sessionFeedback').textContent = 'Session enregistrée · ' + name;
+  }
+};
