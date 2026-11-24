@@ -96,7 +96,7 @@ def main():
                 ("arm64-v8a", "aarch64", "0091927b9fd72992a88021d55416b23a8380dc39a70c4b73a2cca9ee6a3dbcec"),
                 ("x86_64", "x86_64", "cdb1b567ffe8f93ed21b5a8ca3cc72571387e8cf16055ce76084bb81ddc56674"),
             ):
-                url = f"https://dist.torproject.org/torbrowser/16.0.1/tor-expert-bundle-android-{arch}-16.0.1.tar.gz"
+                url = f"https://archive.torproject.org/tor-package-archive/torbrowser/16.0.1/tor-expert-bundle-android-{arch}-16.0.1.tar.gz"
                 with tarfile.open(library(args.cache, f"tor-{arch}.tgz", url, sha)) as bundle:
                     archive.writestr(f"lib/{abi}/liblyrebird.so", bundle.extractfile("tor/pluggable_transports/lyrebird").read())
             for name, url, digest, so in LIBRARIES:

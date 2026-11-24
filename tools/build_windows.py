@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = "16.0.1"
-URL = f"https://dist.torproject.org/torbrowser/{VERSION}/tor-expert-bundle-windows-x86_64-{VERSION}.tar.gz"
+URL = f"https://archive.torproject.org/tor-package-archive/torbrowser/{VERSION}/tor-expert-bundle-windows-x86_64-{VERSION}.tar.gz"
 SHA256 = "9eed3c3ff1fe43df034ce360196c9ec95472560d77ff55614d0cd5120edea27b"
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
