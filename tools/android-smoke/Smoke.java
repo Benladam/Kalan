@@ -57,7 +57,14 @@ public final class Smoke extends Instrumentation {
         js("document.querySelector('nav [data-page=vpn]').click(); $('chooseExit').click()");
         until("$('sheet').open && !$('exitPanel').hidden", 15);
         js("$('exitList').value='-1'; $('exitPanel').requestSubmit()");
-        until("state.route > 0", 180);
+        if (android.net.VpnService.prepare(activity) != null)
+            throw new Exception("Consentement VPN du téléphone virtuel manquant");
+        try {
+            until("state.route > 0", 150);
+        } catch (Exception timeout) {
+            throw new Exception("État VPN : " + js("state.network") + " ; journal : "
+                + js("Kalan.logs().split('\\n').slice(-12).join(' | ')"), timeout);
+        }
         CountDownLatch finished = new CountDownLatch(1);
         AtomicReference<Bundle> observation = new AtomicReference<>();
         ResultReceiver reply = new ResultReceiver(null) {

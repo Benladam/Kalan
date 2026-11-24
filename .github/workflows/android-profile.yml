@@ -48,8 +48,15 @@ jobs:
       - name: Vérifier la sortie Tor depuis une seconde application Android
         run: |
           adb shell appops set fr.kalan.mobile ACTIVATE_VPN allow
+          adb shell appops get fr.kalan.mobile ACTIVATE_VPN
           python3 tools/test_android_profile.py --tor
+      - name: Diagnostic du téléphone virtuel
+        if: failure()
+        run: |
+          adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | head -4 || true
+          adb logcat -d -s AndroidRuntime:E ActivityManager:W | tail -35
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && hashFiles('profil-android.json') != '' }}
         with:
           name: profil-android
           path: profil-android.json
