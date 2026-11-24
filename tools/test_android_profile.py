@@ -1,86 +1,51 @@
-"""Exercise creation, Android's document picker and mock GPS on an empty CI emulator."""
-import json
+"""Build and run the instrumentation probe on an ephemeral Android emulator."""
 from pathlib import Path
+import json
+import os
 import re
 import subprocess
-import time
-import xml.etree.ElementTree as ET
-
-
-def shell(*args):
-    return subprocess.check_output(["adb", "shell", *args], encoding="utf-8", errors="replace")
-
-
-def screen():
-    path = "/data/local/tmp/kalan-test-ui.xml"
-    output = shell("uiautomator", "dump", path)
-    if "dumped to" not in output:
-        return []
-    return list(ET.fromstring(shell("cat", path)).iter("node"))
-
-
-def lookup(predicate):
-    deadline = time.monotonic() + 40
-    while time.monotonic() < deadline:
-        nodes = screen()
-        for node in nodes:
-            if predicate(node):
-                return node
-    raise RuntimeError("Control unavailable: " + str([(n.get("text"), n.get("content-desc")) for n in nodes if n.get("text") or n.get("content-desc")]))
-
-
-def tap(node):
-    left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
-    shell("input", "tap", str((left + right) // 2), str((top + bottom) // 2))
-
-
-def button(label):
-    return lookup(lambda n: n.get("package") == "fr.kalan.mobile" and label in (n.get("text"), n.get("content-desc")))
+import tempfile
+from zipfile import ZipFile
 
 
 def main():
-    shell("am", "start", "-W", "-n", "fr.kalan.mobile/.Dashboard")
-    tap(button("Matériel"))
-    tap(button("Créer un profil"))
-    button("Exporter le profil JSON")
-    nodes = screen()
-    text = " ".join(n.get(key, "") for n in nodes for key in ("text", "content-desc"))
-    mac = re.search(r"\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\b", text).group()
-    uuid = re.search(r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b", text).group()
-    tap(button("Exporter le profil JSON"))
-    tap(lookup(lambda n: "documentsui" in n.get("package", "") and
-               (n.get("text", "").upper() in ("SAVE", "ENREGISTRER") or
-                n.get("resource-id", "").endswith(":id/action_menu_select"))))
-    for _ in range(20):
-        files = shell("find /sdcard/Download /sdcard/Documents -name kalan-materiel.json 2>/dev/null || true").splitlines()
-        if files:
-            data = json.loads(shell("cat", files[0]))
-            assert data == {"mac": mac, "uuid": uuid}
-            Path("profil-android.json").write_text(json.dumps(data), encoding="utf-8")
-            break
-        time.sleep(0.5)
-    else:
-        raise RuntimeError("Export JSON Android introuvable")
-    print("Android: the document picker saved the displayed MAC and SMBIOS UUID.", flush=True)
-    tap(button("Carte"))
-    tap(button("Saisir des coordonnées"))
-    for field_index, value in enumerate(("35.6762", "139.6503")):
-        fields = [node for node in screen() if node.get("class") == "android.widget.EditText"]
-        tap(fields[field_index])
-        shell("input", "keycombination", "113", "29")
-        shell("input", "text", value)
-        shell("input", "keyevent", "KEYCODE_BACK")
-    tap(button("Placer le repère"))
-    tap(button("Simuler cette position"))
-    for _ in range(25):
-        fixes = shell("dumpsys", "location").splitlines()
-        if any("gps 35.6762" in fix and ",139.6503" in fix and "mock" in fix.lower() for fix in fixes):
-            break
-        time.sleep(0.5)
-    else:
-        raise RuntimeError("Android did not publish the requested mock GPS position")
-    tap(button("Arrêter la simulation"))
-    print("Android: Tokyo (35.6762, 139.6503) read from the system GPS provider.", flush=True)
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        raise SystemExit("Ce contrôle s’exécute sur Android virtuel chez GitHub.")
+    sdk = Path(os.environ["ANDROID_HOME"])
+    tools = sdk / "build-tools/35.0.0"
+    platform = sdk / "platforms/android-35/android.jar"
+    source = Path(__file__).parent / "android-smoke/Smoke.java"
+    key = Path.home() / ".android/kalan-development.jks"
+    with tempfile.TemporaryDirectory() as folder:
+        work = Path(folder)
+        classes = work / "classes"
+        classes.mkdir()
+        def run(*args):
+            subprocess.run(list(map(str,args)), cwd=work, check=True)
+
+        run("javac", "-encoding", "UTF-8", "-source", "8", "-target", "8", "-bootclasspath",
+            os.pathsep.join(map(str,(platform, tools / "core-lambda-stubs.jar"))), "-d", classes, source.resolve())
+        with ZipFile(work / "test.jar", "w") as jar:
+            for f in classes.rglob("*.class"): jar.write(f, f.relative_to(classes))
+        run("java", "-cp", tools / "lib/d8.jar", "com.android.tools.r8.D8", "--min-api", "31",
+            "--lib", platform, "--output", work, "test.jar")
+        (work / "AndroidManifest.xml").write_text(
+            '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="fr.kalan.validation">'
+            '<uses-sdk android:minSdkVersion="31" android:targetSdkVersion="35"/>'
+            '<application android:label="Vérification Kalan"/>'
+            '<instrumentation android:name=".Smoke" android:targetPackage="fr.kalan.mobile"/></manifest>',
+            encoding="utf-8")
+        run(tools / "aapt2", "link", "-I", platform, "--manifest", "AndroidManifest.xml", "-o", "test.apk")
+        with ZipFile(work / "test.apk", "a") as apk: apk.write(work / "classes.dex", "classes.dex")
+        run("java", "-jar", tools / "lib/apksigner.jar", "sign", "--ks", key, "--ks-key-alias", "kalan",
+            "--ks-pass", "pass:android", "--out", "signed.apk", "test.apk")
+        run("adb", "install", "signed.apk")
+        probe = subprocess.check_output(["adb","shell","am","instrument","-w","fr.kalan.validation/.Smoke"],
+                                        text=True,timeout=240)
+        print(probe,flush=True)
+        if "outcome=PASS" not in probe: raise RuntimeError("Le contrôle Android a échoué.")
+        profile = json.loads(re.search(r"(?m)^INSTRUMENTATION_RESULT: profile=(.+)", probe).group(1))
+        Path("profil-android.json").write_text(json.dumps(profile),encoding="utf-8")
 
 
 if __name__ == "__main__":

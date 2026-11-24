@@ -1,0 +1,109 @@
+package fr.kalan.validation;
+
+import android.app.*;
+import android.content.*;
+import android.location.*;
+import android.net.Uri;
+import android.os.*;
+import android.provider.MediaStore;
+import android.view.*;
+import android.webkit.WebView;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicReference;
+import org.json.JSONObject;
+
+public final class Smoke extends Instrumentation {
+    private WebView web;
+    private Activity activity;
+
+    private WebView webView(View node) {
+        if (node instanceof WebView) return (WebView) node;
+        if (node instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) node;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                WebView child = webView(group.getChildAt(i));
+                if (child != null) return child;
+            }
+        }
+        return null;
+    }
+
+    private String js(String code) throws Exception {
+        CountDownLatch latch = new CountDownLatch(1);
+        AtomicReference<String> value = new AtomicReference<>();
+        runOnMainSync(() -> web.evaluateJavascript(code, result -> {value.set(result); latch.countDown();}));
+        if (!latch.await(10, TimeUnit.SECONDS)) throw new Exception("WebView timeout");
+        return value.get();
+    }
+
+    private void until(String condition, int seconds) throws Exception {
+        long deadline = SystemClock.elapsedRealtime() + 1000L * seconds;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if ("true".equals(js(condition))) return;
+            Thread.sleep(300);
+        }
+        throw new Exception("Condition expirée : " + condition);
+    }
+
+    @Override public void onCreate(Bundle args) { super.onCreate(args); start(); }
+
+    @Override public void onStart() {
+        Bundle result = new Bundle();
+        try {
+            Intent open = new Intent().setClassName("fr.kalan.mobile","fr.kalan.mobile.Dashboard")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            activity = startActivitySync(open);
+            runOnMainSync(() -> web = webView(activity.getWindow().getDecorView()));
+            until("typeof state !== 'undefined' && !!state", 60);
+            js("document.querySelector('nav [data-page=device]').click(); $('newGuest').click()");
+            until("!$('exportGuest').hidden", 10);
+            JSONObject shown = new JSONObject(js("({mac:$('guestMac').textContent,uuid:$('guestUuid').textContent})"));
+
+            // Return a deterministic writable file from the Android document picker in this test.
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.Downloads.DISPLAY_NAME, "kalan-materiel.json");
+            values.put(MediaStore.Downloads.MIME_TYPE, "application/json");
+            Uri output = activity.getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+            if (output == null) throw new Exception("Destination introuvable");
+            IntentFilter create = new IntentFilter(Intent.ACTION_CREATE_DOCUMENT);
+            create.addCategory(Intent.CATEGORY_OPENABLE);
+            create.addDataType("*/*");
+            ActivityMonitor picker = addMonitor(create, new ActivityResult(Activity.RESULT_OK, new Intent().setData(output)), true);
+            js("$('exportGuest').click()");
+            String contents = "";
+            for (int i = 0; i < 40 && contents.isEmpty(); i++) {
+                Thread.sleep(250);
+                try (java.io.InputStream in = activity.getContentResolver().openInputStream(output);
+                     java.util.Scanner scanner = new java.util.Scanner(in, "UTF-8").useDelimiter("\\A")) {
+                    contents = scanner.hasNext() ? scanner.next() : "";
+                } catch (java.io.FileNotFoundException pending) { /* Android is opening the document. */ }
+            }
+            if (picker.getHits() != 1) throw new Exception("Sélecteur de document non appelé");
+            removeMonitor(picker);
+            JSONObject saved = new JSONObject(contents);
+            for (String field : new String[]{"mac","uuid"})
+                if (!shown.getString(field).equals(saved.getString(field))) throw new Exception(field);
+            result.putString("profile", saved.toString());
+            js("document.querySelector('nav [data-page=atlas]').click(); $('manual').click(); " +
+                "$('lat').value='35.6762'; $('lon').value='139.6503'; $('manualPanel').requestSubmit()");
+            until("Math.abs(state.lon-139.6503)<0.00001", 15);
+            js("$('gps').click()");
+            LocationManager manager = activity.getSystemService(LocationManager.class);
+            boolean observed = false;
+            for (int i = 0; i < 100 && !observed; i++) {
+                Thread.sleep(250);
+                Location fix = manager.getLastKnownLocation(LocationManager.GPS_PROVIDER);
+                observed = fix != null && fix.isMock() && Math.abs(fix.getLatitude()-35.6762)<0.00001
+                    && Math.abs(fix.getLongitude()-139.6503)<0.00001;
+            }
+            if (!observed) throw new Exception("Tokyo absent du fournisseur GPS Android");
+            result.putString("gps","35.6762,139.6503 mock");
+            js("$('gps').click()");
+            result.putString("outcome","PASS");
+            finish(Activity.RESULT_OK, result);
+        } catch (Throwable e) {
+            result.putString("error",android.util.Log.getStackTraceString(e));
+            finish(Activity.RESULT_CANCELED,result);
+        }
+    }
+}
