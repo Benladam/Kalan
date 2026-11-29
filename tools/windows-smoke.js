@@ -17,7 +17,7 @@
     $('guestName').value='Invité Windows';
     $('saveGuestProfile').requestSubmit(); $('close').click(); $('newGuest').click();
     await wait(() => $('guestUuid').textContent!==profile.uuid, 'Second profil');
-    $('guestLibraryButton').click(); $('guestLibraryRows button').click();
+    $('guestLibraryButton').click(); $('guestLibraryRows').querySelector('button').click();
     await wait(() => $('guestUuid').textContent===profile.uuid && $('guestMac').textContent===profile.mac, 'Restauration du profil');
     $('exportGuest').click();
     await wait(() => $('guestNotice').textContent.includes('Profil exporté'), 'Export du profil');

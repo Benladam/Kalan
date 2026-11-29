@@ -106,7 +106,7 @@ public final class Smoke extends Instrumentation {
                 "$('saveGuestProfile').requestSubmit(); $('close').click(); $('newGuest').click()");
             String uuid = JSONObject.quote(shown.getString("uuid"));
             until("$('guestUuid').textContent!=="+uuid,10);
-            js("$('guestLibraryButton').click(); $('guestLibraryRows button').click()");
+            js("$('guestLibraryButton').click(); $('guestLibraryRows').querySelector('button').click()");
             until("$('guestUuid').textContent==="+uuid,10);
             // Return a deterministic writable file from the Android document picker in this test.
             ContentValues values = new ContentValues();
