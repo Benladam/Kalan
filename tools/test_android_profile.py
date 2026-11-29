@@ -11,7 +11,7 @@ from zipfile import ZipFile
 
 def main():
     if os.environ.get("GITHUB_ACTIONS") != "true":
-        raise SystemExit("Ce contrÃ´le sâ€™exÃ©cute sur Android virtuel chez GitHub.")
+        raise SystemExit("Ce contrôle s’exécute sur Android virtuel chez GitHub.")
     sdk = Path(os.environ["ANDROID_HOME"])
     tools = sdk / "build-tools/35.0.0"
     platform = sdk / "platforms/android-35/android.jar"
@@ -35,7 +35,7 @@ def main():
             '<uses-sdk android:minSdkVersion="31" android:targetSdkVersion="35"/>'
             '<uses-permission android:name="android.permission.INTERNET"/>'
             '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>'
-            '<application android:label="VÃ©rification Kalan"><activity android:name=".NetworkProbe" '
+            '<application android:label="Vérification Kalan"><activity android:name=".NetworkProbe" '
             'android:exported="true"/></application>'
             '<instrumentation android:name=".Smoke" android:targetPackage="fr.kalan.mobile"/></manifest>',
             encoding="utf-8")
@@ -45,10 +45,13 @@ def main():
             "--ks-pass", "pass:android", "--out", "signed.apk", "test.apk")
         run("adb", "install", "--no-incremental", "-r", "signed.apk")
         mode = "tor" if "--tor" in sys.argv else "profile"
-        probe = subprocess.check_output(["adb","shell","am","instrument","-w","-e","mode",mode,"fr.kalan.validation/.Smoke"],
-                                        text=True,timeout=300)
+        completed = subprocess.run(["adb","shell","am","instrument","-w","-e","mode",mode,"fr.kalan.validation/.Smoke"],
+                                        text=True,capture_output=True,timeout=300)
+        probe = completed.stdout
+        if completed.returncode:
+            raise RuntimeError(f"Instrumentation Android {completed.returncode} : {probe} {completed.stderr}")
         print(probe,flush=True)
-        if "outcome=PASS" not in probe: raise RuntimeError("Le contrÃ´le Android a Ã©chouÃ©.")
+        if "outcome=PASS" not in probe: raise RuntimeError("Le contrôle Android a échoué.")
         if mode == "tor": return
         profile = json.loads(re.search(r"(?m)^INSTRUMENTATION_RESULT: profile=(.+)", probe).group(1))
         Path("profil-android.json").write_text(json.dumps(profile),encoding="utf-8")
