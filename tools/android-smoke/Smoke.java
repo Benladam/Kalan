@@ -102,6 +102,12 @@ public final class Smoke extends Instrumentation {
             until("!$('exportGuest').hidden", 10);
             JSONObject shown = new JSONObject(js("({mac:$('guestMac').textContent,uuid:$('guestUuid').textContent})"));
 
+            js("$('guestLibraryButton').click(); $('guestName').value='Invité Android'; " +
+                "$('saveGuestProfile').requestSubmit(); $('close').click(); $('newGuest').click()");
+            String uuid = JSONObject.quote(shown.getString("uuid"));
+            until("$('guestUuid').textContent!=="+uuid,10);
+            js("$('guestLibraryButton').click(); $('guestLibraryRows button').click()");
+            until("$('guestUuid').textContent==="+uuid,10);
             // Return a deterministic writable file from the Android document picker in this test.
             ContentValues values = new ContentValues();
             values.put(MediaStore.Downloads.DISPLAY_NAME, "kalan-materiel.json");

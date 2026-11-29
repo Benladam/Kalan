@@ -27,6 +27,7 @@
 <p>Ce profil définit la carte réseau et l’identifiant SMBIOS d’une machine invitée QEMU. Il prend effet au démarrage de cette machine.</p>
 <dl id="guestValues" hidden><dt>Adresse MAC virtuelle</dt><dd id="guestMac"></dd><dt>UUID matériel virtuel</dt><dd id="guestUuid"></dd></dl>
 <button class="primary" id="newGuest">Créer un profil</button><button class="rowbtn" id="exportGuest" hidden>Exporter le profil JSON</button>
+<button class="rowbtn" id="guestLibraryButton">Profils enregistrés</button>
 <form id="guestBoot" hidden><label>Image ISO à démarrer sur ce PC<input id="guestIso" placeholder="Chemin du fichier .iso" required></label><button class="rowbtn" type="submit">Démarrer la machine avec QEMU</button></form>
 <small id="guestNotice" role="status"></small></section>
 <section class="details guest-hardware"><h2>Wi-Fi de cet appareil</h2><p id="wifiGuide">Pour utiliser une MAC aléatoire sur le Galaxy, ouvre les détails du réseau Wi-Fi, puis « Type d’adresse MAC ».</p><button class="rowbtn" id="wifiSettings">Ouvrir les réglages Wi-Fi ↗</button></section>
@@ -38,6 +39,10 @@
 <label>Sortie Tor<select id="sessionExit"><option value="near">Près du repère GPS</option><option value="auto">Laisser Tor choisir</option></select></label>
 <p id="sessionSummary"></p><button class="primary" type="submit">Enregistrer cette session</button></form>
 <h3>Sessions enregistrées</h3><div id="sessionList"></div><p id="sessionFeedback" role="status"></p></div>
+<div id="guestLibraryPanel" hidden>
+<form id="saveGuestProfile"><label>Nom du profil actuel<input required maxlength="48" id="guestName" placeholder="Ex. Linux de test"></label>
+<button class="primary" type="submit">Enregistrer le profil actuel</button></form>
+<p id="guestLibraryStatus" role="status"></p><div id="guestLibraryRows"></div></div>
 <div id="themePanel" hidden><fieldset class="theme-options"><legend>Apparence</legend>
 <label><input type="radio" name="theme" value="system">Système</label>
 <label><input type="radio" name="theme" value="light">Clair</label>

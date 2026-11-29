@@ -97,6 +97,20 @@ def check(browser, desktop, screenshots):
     page.locator("#openSessions").click()
     page.get_by_role("button", name="Supprimer").click()
     expect(page.locator("#sessionList")).to_have_text("Aucune session enregistrée.")
+    page.locator("#close").click()
+    page.locator('nav [data-page=device]').click()
+    profile={"mac":"02:11:22:33:44:55","uuid":"12345678-1234-4234-9234-123456789abc"}
+    page.evaluate("profile => guestCreated(profile)",profile)
+    page.locator("#guestLibraryButton").click()
+    page.locator("#guestName").fill("VM de test")
+    page.locator("#saveGuestProfile button").click()
+    page.reload()
+    page.locator('nav [data-page=device]').click()
+    page.evaluate("() => guestCreated({mac:'02:00:00:00:00:01',uuid:'abcdef12-1234-4234-9234-123456789abc'})")
+    page.locator("#guestLibraryButton").click()
+    page.get_by_role("button",name="VM de test",exact=True).click()
+    expect(page.locator("#guestMac")).to_have_text(profile["mac"])
+    expect(page.locator("#guestUuid")).to_have_text(profile["uuid"])
     assert not errors, errors
     ctx.close()
 

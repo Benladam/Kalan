@@ -3,7 +3,7 @@ let drawing=false,routeLine, routePoints=readLocal('route',[]), favorites=readLo
 function readLocal(key,fallback){
   try{return JSON.parse(localStorage.getItem(key))||fallback;}catch{return fallback;}
 }
-function saveLocal(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch{}}
+function saveLocal(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true;}catch{return false;}}
 const themes = document.querySelectorAll('input[name=theme]');
 const systemScheme = matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(){
@@ -329,6 +329,56 @@ document.getElementById('guestBoot').onsubmit = event => {
   Kalan.bootGuest(JSON.stringify(guestProfile), document.getElementById('guestIso').value.trim());
 };
 showGuest(guestProfile);
+
+const guestLibraryKey='guestLibrary.v1';
+function guestEntries() {
+  const entries=readLocal(guestLibraryKey,[]);
+  return Array.isArray(entries) ? entries.filter(e=>typeof e?.name==='string' &&
+    typeof e.profile?.mac==='string' && typeof e.profile?.uuid==='string') : [];
+}
+function drawGuestLibrary() {
+  const list=guestEntries(), host=$('guestLibraryRows');
+  host.replaceChildren();
+  $('saveGuestProfile').hidden=!guestProfile;
+  if(!list.length)host.textContent=guestProfile?'Aucun profil enregistré.':'Crée un profil pour l’enregistrer ici.';
+  for (const entry of list) {
+    const row=document.createElement('div');
+    row.className='favrow';
+    const restore=buttonRow(entry.name,()=>{
+      if(!saveLocal('guestHardware',entry.profile)) {
+        $('guestLibraryStatus').textContent='Stockage local indisponible.';return;
+      }
+      showGuest(entry.profile);$('sheet').close();
+      window.guestMessage('Profil sélectionné pour le prochain démarrage de la machine virtuelle.');
+    });
+    const remove=buttonRow('×',()=>{
+      if(!saveLocal(guestLibraryKey,guestEntries().filter(e=>e.profile.uuid!==entry.profile.uuid))) {
+        $('guestLibraryStatus').textContent='Stockage local indisponible.';return;
+      }
+      $('guestLibraryStatus').textContent='Profil retiré de la bibliothèque.';drawGuestLibrary();
+    });
+    remove.setAttribute('aria-label','Retirer '+entry.name);
+    row.append(restore,remove);host.append(row);
+  }
+}
+document.getElementById('guestLibraryButton').onclick=()=>{
+  $('guestName').value=guestEntries().find(e=>e.profile.uuid===guestProfile?.uuid)?.name||'';
+  $('guestLibraryStatus').textContent='';
+  drawGuestLibrary();openPanel('guestLibraryPanel','Profils matériels');
+};
+document.getElementById('saveGuestProfile').onsubmit=event=>{
+  event.preventDefault();
+  const name=$('guestName').value.trim();
+  if(!guestProfile || !name)return;
+  const list=guestEntries().filter(e=>e.profile.uuid!==guestProfile.uuid);
+  if(list.some(e=>e.name.toLocaleLowerCase('fr')===name.toLocaleLowerCase('fr'))) {
+    $('guestLibraryStatus').textContent='Ce nom est déjà utilisé.';return;
+  }
+  if(!saveLocal(guestLibraryKey,[...list,{name,profile:guestProfile}])) {
+    $('guestLibraryStatus').textContent='Stockage local indisponible.';return;
+  }
+  drawGuestLibrary();$('guestLibraryStatus').textContent='Profil enregistré · '+name;
+};
 
 function updateRouteStats() {
   const output = document.getElementById('routeStats');

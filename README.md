@@ -41,6 +41,8 @@ Dans **Rechercher**, le trajet affiche sa longueur et sa durée estimée à la v
 
 ## Profils matériels de machine virtuelle
 
+Dans **Matériel → Profils enregistrés**, donne un nom à un profil puis retrouve-le sur cet appareil. Le profil choisi sert au prochain lancement de la machine virtuelle.
+
 Dans **Matériel**, **Créer un profil** génère une MAC locale unicast et un UUID SMBIOS v4. Le profil reste disponible à la réouverture de Kalan. L’export JSON sur Android passe par le sélecteur de fichiers du système. Windows l’enregistre dans le dossier `Kalan/profils` des données locales de l’application.
 
 Sur un PC équipé de QEMU x86-64 dans le PATH, saisis le chemin d’une image ISO amorçable dans cet onglet pour démarrer avec ce profil. Le lanceur utilise un réseau virtuel isolé, un lecteur de CD virtuel et une session sans disque persistant. Pour transférer un profil exporté depuis Android, la version Windows fournit aussi `kalan-vm.exe demarrer profil.json systeme.iso`.
