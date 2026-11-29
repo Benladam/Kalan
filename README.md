@@ -27,6 +27,12 @@ Les fonctions observées, les différences entre les plateformes et les limites 
 
 Sur PC, déplace le repère en cliquant sur la carte, en recherchant une ville ou en lisant un trajet. Le bouton bleu peut demander la position de Windows. Pendant une simulation, il affiche la mesure du navigateur Kalan lorsque le site ouvert a obtenu la permission de localisation. Une fenêtre fermée ou un site sans permission laisse la mesure en attente. Le joystick est disponible sur Android.
 
+## Lecture de trajet
+
+Ouvre **Trajets** directement sur la carte. Pendant le dessin, **Annuler l’étape** retire le dernier point. Après **Terminer**, choisis le sens de lecture. Le sens inverse conserve l’ordre des étapes dans la bibliothèque. Pendant la lecture, le bandeau indique l’étape visée. **Pause** garde la simulation GPS active à la position atteinte. **Reprendre** continue vers la même étape et **Arrêter** termine le trajet.
+
+L’écran **VPN Tor** regroupe le mode de connexion et la ville de sortie. Sur Android, la ligne **Applications** indique la sélection configurée et donne accès à son réglage entre deux connexions.
+
 ## Sessions et trajets
 
 Dans **Carte → Sessions**, donne un nom à la configuration affichée et choisis la règle de sortie Tor. Kalan garde sur cet appareil le repère, le zoom, le style, la vitesse et cette règle. **Appliquer** replace le repère. Si la simulation GPS est active, elle suit la nouvelle position. **Appliquer et connecter Tor** demande aussi la connexion avec la règle choisie. Une session « près du repère » ouvre le choix des sorties lorsque la ville manque au catalogue.

@@ -22,7 +22,7 @@ public final class Dashboard extends Activity {
     }
     private void applyTheme(String mode) {
         boolean dark = "dark".equals(mode) || ("system".equals(mode) && systemIsDark());
-        int paper = dark ? 0xff17292b : 0xfffffefa;
+        int paper = dark ? 0xff211a30 : 0xfffffcff;
         setTheme(dark ? android.R.style.Theme_Material_NoActionBar : android.R.style.Theme_Material_Light_NoActionBar);
         web.setBackgroundColor(paper);
         frame.setBackgroundColor(paper);
@@ -85,7 +85,8 @@ public final class Dashboard extends Activity {
             s.put("launcher", currentLauncher());
             s.put("bridge",cfg.getString("bridge","direct")).put("custom",cfg.getString("custom",""))
                 .put("auto",cfg.getBoolean("auto",false)).put("selectedOnly",cfg.getBoolean("selectedOnly",false)).put("appCount",VpnOptions.count(this));
-            s.put("verbose",cfg.getBoolean("verbose",false)).put("providers",cfg.getString("providers","both")).put("following",MockPosition.following());
+            s.put("verbose",cfg.getBoolean("verbose",false)).put("providers",cfg.getString("providers","both")).put("following",MockPosition.following())
+                .put("paused",MockPosition.paused()).put("targetStep",MockPosition.targetStep()).put("totalSteps",MockPosition.totalSteps());
         } catch (JSONException ignored) { return; }
         web.evaluateJavascript("window.updateKalan(" + s + ")", null);
     }
@@ -159,6 +160,9 @@ public final class Dashboard extends Activity {
         @JavascriptInterface public void search(String term){
             String results=Core.search(term);
             runOnUiThread(()->{if(visible && web!=null)web.evaluateJavascript("window.cityResults("+JSONObject.quote(term)+","+results+")",null);});
+        }
+        @JavascriptInterface public void pauseRoute(boolean pause){
+            runOnUiThread(() -> { if (visible) MockPosition.pauseRoute(pause); });
         }
         @JavascriptInterface public void route(String json){runOnUiThread(()->{
             if(!visible)return;

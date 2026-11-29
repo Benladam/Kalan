@@ -141,6 +141,23 @@ public final class Smoke extends Instrumentation {
             }
             if (!observed) throw new Exception("Tokyo absent du fournisseur GPS Android");
             result.putString("gps","35.6762,139.6503 mock");
+            js("$('routesButton').click(); routePoints=[[35.6762,139.6503],[35.6762,139.6603]]; drawRoute(); " +
+                "$('routeDirection').value='back'; $('routePlay').click()");
+            until("state.following && state.targetStep===2 && state.lon>139.659",15);
+            js("$('routePause').click()");
+            until("state.paused",10);
+            Thread.sleep(400);
+            Location held = manager.getLastKnownLocation(LocationManager.GPS_PROVIDER);
+            Thread.sleep(1200);
+            Location latest = manager.getLastKnownLocation(LocationManager.GPS_PROVIDER);
+            if (held == null || latest == null || !latest.isMock() || latest.getSpeed()!=0 ||
+                held.distanceTo(latest)>0.01 || latest.getElapsedRealtimeNanos()<=held.getElapsedRealtimeNanos())
+                throw new Exception("La pause doit maintenir une position GPS stationnaire et récente");
+            js("$('routePause').click()");
+            until("!state.paused && state.lon < "+held.getLongitude()+"-0.000002",12);
+            js("$('routeStop').click()");
+            until("!state.following && state.gps",10);
+            result.putString("playback","sens inverse, pause GPS stationnaire et reprise confirmés");
             js("$('gps').click()");
             result.putString("outcome","PASS");
             finish(Activity.RESULT_OK, result);

@@ -30,14 +30,15 @@ fixForm.onsubmit = event => {
 };
 function drawRoute(){
   if(routeLine)routeLine.remove();
-  routeLine=L.polyline(routePoints,{color:'#007f73',weight:4}).addTo(map);
+  routeLine=L.polyline(routePoints,{color:'#7942b5',weight:4}).addTo(map);
   updateRouteStats();
+  syncRouteControls();
 }
 window.drawRoute=drawRoute;
 window.addRoutePoint=p=>{
   if(!drawing)return false;
   if(routePoints.length<500){routePoints.push([p.lat,p.lng]);saveLocal('route',routePoints);drawRoute();}
-  if(routePoints.length===500){drawing=false;notice('Trajet limité à 500 points.');}
+  if(routePoints.length===500){drawing=false;syncRouteControls();notice('Trajet limité à 500 points.');}
   return true;
 };
 function notice(message){
@@ -89,7 +90,10 @@ window.refreshFeatures=(s,old)=>{
     $('fixAltitude').value = s.altitude ?? '';
   }
   const names={direct:'Direct',obfs4:'obfs4',snowflake:'Snowflake',custom:'Ponts personnels'};
-  $('vpnOptions').textContent='Configurer le VPN · '+(names[s.bridge]||names.direct);
+  $('connectionText').textContent=s.bridge && s.bridge!=='direct'?'Pont · '+(names[s.bridge]||names.custom):'Directe au réseau Tor';
+  $('scopeText').textContent=s.selectedOnly?s.appCount+' application'+(s.appCount===1?' sélectionnée':'s sélectionnées'):'Toutes les applications éligibles';
+  $('scopeAccess').disabled=!!s.vpn;
+  syncRouteControls();
   if (!window.desktopKalan) {
     $('launcher').value = s.launcher;
     $('appearance').textContent = 'Thème et icône · ' + $('launcher').selectedOptions[0].text;
@@ -204,9 +208,18 @@ document.getElementById('customSpeed').onchange=e=>{
   e.target.value=((speed>=1 && speed<=80?speed:state.speed)*speedFactor()).toFixed(1);
 };
 document.getElementById('places').onclick=()=>{
-  listRoutes();$('routeMessage').textContent='';
-  listFavorites();$('routeEdit').textContent=drawing?'Terminer le dessin':'Dessiner un itinéraire';openPanel('placesPanel','Recherche et trajets');
+  listFavorites();openPanel('placesPanel','Rechercher un lieu');
 };
+function openRoutes() {
+  listRoutes();
+  $('routeMessage').textContent='';
+  $('routeEdit').textContent=drawing?'Terminer le dessin':'Dessiner un itinéraire';
+  syncRouteControls();
+  openPanel('routesPanel','Trajets');
+}
+document.getElementById('routesButton').onclick=openRoutes;
+document.getElementById('searchRoutes').onclick=openRoutes;
+document.getElementById('scopeAccess').onclick=()=> $('appsBtn').click();
 document.getElementById('cityQuery').oninput=e=>{
   $('addressResults').replaceChildren();const q=e.target.value.trim();clearTimeout(cityTimer);$('cityResults').replaceChildren();
   if(q.length>=2)cityTimer=setTimeout(()=>Kalan.search(q),190);
@@ -218,7 +231,7 @@ document.getElementById('favorite').onclick=()=>{
   saveLocal('favorites',favorites);listFavorites();
 };
 document.getElementById('routeEdit').onclick=()=>{
-  drawing=!drawing;$('sheet').close();
+  drawing=!drawing;syncRouteControls();$('sheet').close();
   notice(drawing?'Touche la carte pour ajouter des étapes.':'Dessin terminé.');
 };
 document.getElementById('routeClear').onclick=()=>{
@@ -232,7 +245,7 @@ function listRoutes(){
     row.append(buttonRow(route.name,()=>{
       if(state.following)Kalan.route('[]');
       drawing=false;routePoints=route.points.map(p=>p.slice());saveLocal('route',routePoints);
-      $('savedName').value=route.name;drawRoute();$('sheet').close();map.fitBounds(routeLine.getBounds(),{maxZoom:16});
+      $('routeName').value=route.name;drawRoute();$('sheet').close();map.fitBounds(routeLine.getBounds(),{maxZoom:16});
     }));
     const remove=buttonRow('×',()=>{routes.splice(i,1);saveLocal('savedRoutes',routes);listRoutes();});
     remove.setAttribute('aria-label','Supprimer '+route.name);row.append(remove);list.append(row);
@@ -240,7 +253,7 @@ function listRoutes(){
 }
 document.getElementById('routeSave').onclick=()=>{
   if(routePoints.length<2 || routes.length>=50){$('routeMessage').textContent='Choisis au moins deux étapes. La bibliothèque contient au maximum 50 trajets.';return;}
-  const name=$('savedName').value.trim()||'Trajet '+(routes.length+1);
+  const name=$('routeName').value.trim()||'Trajet '+(routes.length+1);
   routes.push({name,points:routePoints.map(p=>p.slice())});saveLocal('savedRoutes',routes);listRoutes();
 };
 document.getElementById('routeMode').onchange=e=>{$('routeCompute').hidden=e.target.value==='line';};
@@ -263,9 +276,30 @@ document.getElementById('routeCompute').onclick=async()=>{
 document.getElementById('routePlay').onclick=()=>{
   if(!state.following&&routePoints.length<2){$('sheet').close();notice('Ajoute au moins deux étapes au trajet.');return;}
   drawing=false;follow=true;
-  if(!state.following)map.panTo(routePoints[0],{animate:false});
-  Kalan.route(state.following?'[]':JSON.stringify(routePoints));$('sheet').close();
+  const path=$('routeDirection').value==='back' ? [...routePoints].reverse() : routePoints;
+  if(!state.following)map.panTo(path[0],{animate:false});
+  Kalan.route(state.following?'[]':JSON.stringify(path));$('sheet').close();
 };
+
+function syncRouteControls() {
+  const playing=!!state?.following;
+  $('routeBar').hidden=!drawing && !playing;
+  $('routeUndo').hidden=$('routeDone').hidden=!drawing;
+  $('routeUndo').disabled=routePoints.length===0;
+  $('routePause').hidden=$('routeStop').hidden=!playing;
+  $('routeEdit').disabled=$('routeDirection').disabled=playing;
+  $('routePause').textContent=state?.paused?'Reprendre':'Pause';
+  $('routeState').textContent=drawing?'Dessin du trajet':state?.paused?'Trajet en pause':'Lecture du trajet';
+  $('routeProgress').textContent=drawing?routePoints.length+' étape'+(routePoints.length===1?'':'s'):
+    playing?'Vers l’étape '+state.targetStep+' sur '+state.totalSteps:'';
+}
+document.getElementById('routePause').onclick=()=>Kalan.pauseRoute(!state.paused);
+document.getElementById('routeStop').onclick=()=>Kalan.route('[]');
+document.getElementById('routeUndo').onclick=()=>{
+  if(!drawing || !routePoints.length)return;
+  routePoints.pop();saveLocal('route',routePoints);drawRoute();
+};
+document.getElementById('routeDone').onclick=()=>{drawing=false;syncRouteControls();openRoutes();};
 
 // Only generated guest identifiers are retained in the panel's local storage.
 let guestProfile = readLocal('guestHardware', null);

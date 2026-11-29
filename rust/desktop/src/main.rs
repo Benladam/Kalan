@@ -39,6 +39,8 @@ struct App {
     bridge: String,
     custom: String,
     path: std::collections::VecDeque<Point>,
+    path_paused: bool,
+    path_total: usize,
     last_tick: std::time::Instant,
     zoom: i32,
     style: String,
@@ -82,6 +84,8 @@ impl App {
             bridge: val["bridge"].as_str().unwrap_or("direct").to_owned(),
             custom: val["custom"].as_str().unwrap_or("").to_owned(),
             path: Default::default(),
+            path_paused: false,
+            path_total: 0,
             last_tick: std::time::Instant::now(),
             style: val["style"]
                 .as_str()
@@ -109,7 +113,7 @@ impl App {
         let _=fs::write(self.state.join("position.json"),json!({"lat":self.point.lat,"lon":self.point.lon,"accuracy":self.measurement.accuracy,"altitude":self.measurement.altitude,"style":self.style,"speed":self.speed,"zoom":self.zoom,"bridge":self.bridge,"custom":self.custom}).to_string());
     }
     fn render(&self, ui: &WebView) {
-        let state = json!({"lat":self.point.lat,"lon":self.point.lon,"accuracy":self.measurement.accuracy,"altitude":self.measurement.altitude,"style":self.style,"speed":self.speed,"zoom":self.zoom,"tab":self.tab,"gps":self.gps,"position":"Position réelle","vpn":self.tunnel.is_some(),"floating":false,"browserOpen":self.browser.is_some(),"route":self.route.load(Ordering::Acquire).signum(),"network":self.network,"exit":self.exit,"bridge":self.bridge,"custom":self.custom,"following":!self.path.is_empty()});
+        let state = json!({"lat":self.point.lat,"lon":self.point.lon,"accuracy":self.measurement.accuracy,"altitude":self.measurement.altitude,"style":self.style,"speed":self.speed,"zoom":self.zoom,"tab":self.tab,"gps":self.gps,"position":"Position réelle","vpn":self.tunnel.is_some(),"floating":false,"browserOpen":self.browser.is_some(),"route":self.route.load(Ordering::Acquire).signum(),"network":self.network,"exit":self.exit,"bridge":self.bridge,"custom":self.custom,"following":!self.path.is_empty(),"paused":!self.path.is_empty() && self.path_paused,"totalSteps":if self.path.is_empty(){0}else{self.path_total},"targetStep":if self.path.is_empty(){0}else{self.path_total-self.path.len()+1}});
         let _ = ui.evaluate_script(&format!("window.updateKalan?.({state})"));
     }
     fn stop(&mut self) {
@@ -336,6 +340,13 @@ impl App {
                 self.save();
                 ui.evaluate_script("document.getElementById('sheet').close()")?;
             }
+            "pauseRoute" => {
+                let paused = args[1].as_bool().ok_or("État de lecture invalide")?;
+                if !self.path.is_empty() && self.path_paused != paused {
+                    self.path_paused = paused;
+                    self.last_tick = std::time::Instant::now();
+                }
+            }
             "route" => {
                 let input: Vec<[f64; 2]> = serde_json::from_str(args[1].as_str().unwrap_or(""))?;
                 if input.len() > 500 || input.len() == 1 {
@@ -345,11 +356,14 @@ impl App {
                     .into_iter()
                     .map(|[a, b]| Point::new(a, b).ok_or("Point invalide"))
                     .collect::<std::result::Result<_, _>>()?;
+                let total = path.len();
                 if let Some(first) = path.pop_front() {
                     self.point = first;
                     self.gps = true;
                     self.locate()?;
                 }
+                self.path_paused = false;
+                self.path_total = total;
                 self.path = path;
                 self.last_tick = std::time::Instant::now();
             }
@@ -458,7 +472,7 @@ fn run() -> Result<()> {
         events.clone(),
     )?;
     el.run(move |e, target, flow| {
-        if let Some(to) = app.path.front().copied() {
+        if let Some(to) = app.path.front().copied().filter(|_| !app.path_paused) {
             let now = std::time::Instant::now();
             if now.duration_since(app.last_tick) >= std::time::Duration::from_millis(200) {
                 let (next, done) = kalan_core::route::advance(
@@ -482,7 +496,7 @@ fn run() -> Result<()> {
                 app.render(&ui);
             }
         }
-        *flow = if app.path.is_empty() {
+        *flow = if app.path.is_empty() || app.path_paused {
             ControlFlow::Wait
         } else {
             ControlFlow::WaitUntil(app.last_tick + std::time::Duration::from_millis(200))

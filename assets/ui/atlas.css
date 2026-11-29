@@ -65,22 +65,22 @@ legend { padding:0 5px;font-weight:700; }
 
 /* Atlas surfaces, shared by the phone and desktop windows. */
 :root {
-  --ink:#152d32; --muted:#4e6869; --paper:#f2f5f1; --surface:#fffefa;
-  --line:#cedbd3; --control:#e7eee8; --accent-bg:#d8efe6; --purple:#006756;
-  --action:#005f51; --on-action:#fff; --lime:#bef391;
-  --chart:#0d302e; --shadow:0 5px 22px #0b35381c;
+  --ink:#251d39; --muted:#645c73; --paper:#f5f2fa; --surface:#fffcff;
+  --line:#dcd6e6; --control:#efebf6; --accent-bg:#ebe0ff; --purple:#6232a6;
+  --action:#592b99; --on-action:#fff; --lime:#d8b4ff;
+  --chart:#201234; --shadow:0 5px 22px #0b35381c;
 }
 :root[data-theme=dark] {
-  --ink:#e9f3eb; --muted:#b0c8be; --paper:#101e20; --surface:#17292b;
-  --line:#354a47; --control:#253b38; --accent-bg:#24483e; --purple:#94e6c6;
-  --action:#a1e6c1; --on-action:#102e26; --chart:#0b2929; --shadow:0 5px 22px #0004;
+  --ink:#f3ecff; --muted:#c6bbd7; --paper:#171221; --surface:#211a30;
+  --line:#443953; --control:#31283f; --accent-bg:#432956; --purple:#dec1ff;
+  --action:#dbb4ff; --on-action:#2e1348; --chart:#211437; --shadow:0 5px 22px #0004;
 }
 body { background:var(--paper); }
 button:focus-visible,input:focus-visible,select:focus-visible {outline:3px solid #d58d34;outline-offset:2px}
 header {height:60px;background:var(--surface);border-bottom:1px solid var(--line);padding:0 18px}
 .brand {font-size:28px;letter-spacing:-1.6px;gap:10px}
-.brandmark,:root[data-theme=dark] .brandmark {transform:none;width:34px;height:34px;border-radius:50%;background:#123b37;position:relative}
-.brandmark i {width:16px;height:23px;background:linear-gradient(125deg,#ebffdc 50%,#8ac5a5 51%);clip-path:polygon(50% 0,96% 100%,50% 76%,4% 100%);transform:rotate(35deg)}
+.brandmark,:root[data-theme=dark] .brandmark {transform:none;width:34px;height:34px;border-radius:50%;background:#452266;position:relative}
+.brandmark i {width:16px;height:23px;background:linear-gradient(125deg,#fff2ff 50%,#b887eb 51%);clip-path:polygon(50% 0,96% 100%,50% 76%,4% 100%);transform:rotate(35deg)}
 .chip {border:1px solid var(--line);background:transparent;padding:8px 11px}
 .chip.on {color:var(--purple);background:var(--accent-bg)}
 .maptop {justify-content:flex-start;gap:8px}
@@ -161,4 +161,59 @@ input,select,textarea {background:var(--paper);border-color:var(--line);border-r
 @media(max-height:510px) and (orientation:landscape) {
   header{height:42px}.position{padding:8px}.sectionhead h1{font-size:22px}.session-shortcut{padding:0 8px}
   nav button{height:34px}.maptools button{height:36px}
+}
+
+/* The VPN dashboard keeps the connection state and its scope above the settings. */
+.vpn-heading {display:flex;align-items:center;justify-content:space-between;grid-column:1/-1}
+.vpn-heading h1 {font-size:clamp(27px,4vw,38px);letter-spacing:-1.5px}
+.vpn-heading .iconbtn {width:40px;height:40px;background:transparent;border:1px solid var(--line);border-radius:50%;font-size:17px;font-weight:750}
+#vpn .vpncard {
+  position:relative;isolation:isolate;min-height:210px;display:grid;align-content:end;
+  grid-template-columns:minmax(0,1fr) 92px;gap:4px 10px;text-align:left;
+  color:#fff7ff;background:radial-gradient(ellipse at 86% 17%,#5c337d 0,transparent 54%),
+      radial-gradient(ellipse at 2% 115%,#533177 0,transparent 52%),#221333;
+  border:1px solid #624479;border-radius:24px;padding:24px 20px 18px;
+}
+#vpn .vpncard h2 {grid-column:1;grid-row:1;align-self:end;line-height:1.07;font-size:clamp(25px,3.8vw,38px);letter-spacing:-1.25px;overflow-wrap:anywhere}
+#vpn .vpncard p {grid-column:1;grid-row:2;line-height:1.45;color:#dfcfe9;margin:3px 0 8px}
+#vpn .vpncard .primary {grid-column:1/-1;grid-row:3;background:#e1bbff;color:#351544;min-height:46px;margin-top:12px;border-radius:15px}
+#vpn .vpncard.online .primary {background:#f1dcff}
+#vpn .radar {position:relative;grid-column:2;grid-row:1/3;align-self:center;justify-self:center;width:86px;height:86px;margin:0;
+  border:0;background:transparent;display:grid;place-items:center;transform:rotate(-22deg)}
+#vpn .radar:before,#vpn .radar:after {content:'';position:absolute;border:1px solid #e3bbff75;border-radius:50%;width:144%;height:56%;transform:rotate(-12deg)}
+#vpn .radar:after {width:120%;height:45%;border-bottom:3px solid #edc7ff;transform:rotate(-12deg)}
+#vpn .core {width:70px;height:70px;display:grid;place-items:center;border-radius:50%;color:#fceeff;
+  background:repeating-radial-gradient(ellipse at 30% 23%,transparent 0 8px,#f5cbff34 9px 10px,transparent 11px 15px),linear-gradient(145deg,#bd88dc,#7c4c9d 47%,#422555 83%);
+  border:1px solid #bd8dd3;box-shadow:inset -5px -7px 13px #35203e70,0 0 25px #b581d128}
+#vpn .core b {transform:rotate(22deg);filter:drop-shadow(0 1px 4px #3c145c)}
+#vpn .radar i {width:5px;height:5px;top:8%;left:-10%;background:#e9c9ff}
+#vpn .radar i:last-child {width:4px;height:4px;top:81%;left:103%;background:#e9c9ff}
+#vpn .online .core {box-shadow:0 0 25px #deaaff88,inset -5px -7px 13px #35203e70}
+.access-row {min-height:64px;display:flex;align-items:center;width:100%;gap:12px;text-align:left;background:transparent;padding:9px 0}
+.access-row + .access-row {border-top:1px solid var(--line)}
+.access-row>b {box-sizing:content-box;background:var(--accent-bg);color:var(--purple);border-radius:13px;padding:10px}
+.access-row span {flex:1;font-weight:700}.access-row small {font-weight:450;line-height:1.5;margin-top:2px}
+.access-row i {font:22px system-ui;color:var(--muted)}.access-row:disabled i {visibility:hidden}
+#routeBar {display:flex;gap:6px;align-items:center;flex:none;padding:8px 12px;background:var(--accent-bg);color:var(--ink)}
+#routeBar>div {margin-right:auto;min-width:0}#routeBar strong {font-size:14px}#routeBar small {font-size:12px}
+#routeBar button {border-radius:10px;min-height:40px;padding:4px 11px;background:var(--surface);font-weight:650}
+#routeBar button:disabled {opacity:.5}
+#routeBar #routePause,#routeBar #routeDone {background:var(--action);color:var(--on-action)}
+#routesPanel .rowbtn {min-height:44px}
+@media (max-width:425px) {
+  .maptop {gap:6px;left:10px;right:10px}
+  #places span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #places {width:44px;justify-content:center}
+}
+@media (min-width:760px) and (min-height:530px) {
+  .desktop #vpn .vpncard {min-height:200px;padding:26px 30px;grid-template-columns:1fr 190px}
+  .desktop #vpn .radar {width:145px;height:145px;grid-row:1/4}
+  .desktop #vpn .core {width:100px;height:100px}
+  .desktop #vpn .vpncard .primary {grid-column:1;grid-row:3;justify-self:start;width:auto;padding:0 26px}
+}
+@media(max-height:510px) and (orientation:landscape) {
+  #atlas:has(#routeBar:not([hidden])) {display:grid;grid-template-columns:55% 45%;grid-template-rows:minmax(0,1fr) auto}
+  #atlas:has(#routeBar:not([hidden])) .mapstage {grid-column:1;grid-row:1;width:auto;min-height:0}
+  #atlas:has(#routeBar:not([hidden])) #routeBar {grid-column:1;grid-row:2}
+  #atlas:has(#routeBar:not([hidden])) .position {grid-column:2;grid-row:1/3;width:auto}
 }

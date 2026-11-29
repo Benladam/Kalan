@@ -15,6 +15,18 @@ public final class MockPosition extends Service {
     private FloatingStick floating;
     private org.json.JSONArray route;
     private int waypoint;
+    private boolean paused;
+    static int totalSteps(){ return following() ? active.route.length() : 0; }
+    static int targetStep(){ return following() ? active.waypoint + 1 : 0; }
+    static boolean paused(){ return following() && active.paused; }
+    static void pauseRoute(boolean pause){
+        if (!following() || active.paused == pause) return;
+        active.paused = pause;
+        active.lastTick = SystemClock.elapsedRealtime();
+        AtlasPoint.motionSpeed = 0;
+        publishNow();
+        Session.refresh(active);
+    }
     private long lastTick;
     static boolean following(){return active != null && active.route != null;}
     static void cancelRoute(){
@@ -33,7 +45,7 @@ public final class MockPosition extends Service {
     private final Runnable emit = new Runnable() {
         public void run() {
             try {
-                if(route!=null) advanceRoute();
+                if(route!=null && !paused) advanceRoute();
                 sendFix();
                 handler.postDelayed(this, route==null?1000:250);
             } catch (Exception ex) { fail(); }
@@ -122,7 +134,7 @@ public final class MockPosition extends Service {
                     if(!valid(point.getDouble(0),point.getDouble(1)))throw new IllegalArgumentException("Point invalide");
                 }
                 AtlasPoint.lat=route.getJSONArray(0).getDouble(0);AtlasPoint.lon=route.getJSONArray(0).getDouble(1);
-                waypoint=1;lastTick=SystemClock.elapsedRealtime();
+                paused=false;waypoint=1;lastTick=SystemClock.elapsedRealtime();
             }
             handler.removeCallbacks(emit);
             sendFix();
