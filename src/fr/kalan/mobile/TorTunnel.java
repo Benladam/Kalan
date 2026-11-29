@@ -69,6 +69,8 @@ public final class TorTunnel extends VpnService {
                 + "\nmapdns:\n  address: 198.18.0.2\n  port: 53\n  network: 100.64.0.0\n  netmask: 255.192.0.0\n  cache-size: 8192\n";
             Files.write(config.toPath(), yaml.getBytes(StandardCharsets.UTF_8));
             File data = getDir("tor", MODE_PRIVATE);
+            // Tor requires an owner-only directory for its control socket and cookie.
+            android.system.Os.chmod(data.getAbsolutePath(), 0700);
             File binary = new File(getApplicationInfo().nativeLibraryDir, "libtor.so");
             int id = intent.getIntExtra("exit", VpnOptions.prefs(this).getInt("lastExit", -1));
             if (id >= 0 && !intent.hasExtra("exit") && !Core.label(id).equals(VpnOptions.prefs(this).getString("lastCity","")))
