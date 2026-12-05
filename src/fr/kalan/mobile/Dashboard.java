@@ -211,6 +211,11 @@ public final class Dashboard extends Activity {
     private void startTunnel() { startForegroundService(new Intent(this, TorTunnel.class).putExtra("exit", selectedExit)); }
 
     private final class Controls {
+        @JavascriptInterface public String traffic() {
+            if (TorTunnel.mapRoute <= 0) return "";
+            long[] stats = org.amnezia.awg.hevtunnel.TProxyService.TProxyGetStats();
+            return "[" + stats[1] + "," + stats[3] + "]";
+        }
         @JavascriptInterface public void search(String term){
             String results=Core.search(term);
             runOnUiThread(()->{if(visible && web!=null)web.evaluateJavascript("window.cityResults("+JSONObject.quote(term)+","+results+")",null);});

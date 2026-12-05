@@ -143,11 +143,14 @@ window.updateKalan=function(s){
   $('quickVpn').classList.toggle('on',s.route>0);
   $('quickVpn').querySelector('span').textContent=s.route>0?'Tor connecté':s.vpn?'VPN actif':'Tor déconnecté';
   $('vpnStatus').textContent=s.network;
-  document.querySelector('.vpncard').classList.toggle('online',s.route>0);
+  $('vpn').dataset.phase=s.route>0?'online':s.vpn?'starting':'idle';
+  if(!s.vpn && (!s.network || s.network==='Déconnecté')) $('vpnStatus').textContent='VPN Tor';
+  $('torMeters').hidden=!(s.route>0 && !window.desktopKalan);
+  if($('torMeters').hidden) lastTraffic=null;
   $('exitInfo').textContent=s.exit || 'La connexion cherche une sortie dans la ville du repère.';
-  $('chooseExit').hidden=s.vpn;
+  $('chooseExit').hidden=s.vpn && s.route<=0;
   $('browse').hidden=!(window.desktopKalan && s.route>0);
-  $('connect').querySelector('span').textContent=s.vpn?'Arrêter le VPN':'Connecter Tor';
+  $('connect').querySelector('span').textContent=s.route>0?'Arrêter':s.vpn?'Annuler':'Me connecter';
   $('overlay').querySelector('strong').textContent=s.floating?'Désactiver':'Activer';
   document.querySelectorAll('[data-style]').forEach(b=>b.classList.toggle('chosen',b.dataset.style===s.style));
   document.querySelectorAll('[data-speed]').forEach(b=>b.classList.toggle('chosen',Number(b.dataset.speed)===s.speed));
@@ -230,23 +233,38 @@ function filterExits(){
   for(const c of exitPlan.choices.filter(c=>norm(c.label).includes(query))){
     list.add(new Option(c.label+' · '+c.km+' km · '+c.count+' relais',String(c.id)));
   }
-  const names=new Intl.DisplayNames([document.documentElement.lang],{type:'region'});
-  for(const [code,id] of Object.entries(exitPlan.countries||{})){
-    const label='Pays · '+names.of(code)+' ('+code+')';
-    if(norm(label).includes(query))list.add(new Option(label,String(id)));
+  const lang=document.documentElement.lang || 'fr';
+  const names=new Intl.DisplayNames([lang],{type:'region'});
+  const rows=$('countryRows');rows.replaceChildren();
+  const countries=Object.entries(exitPlan.countries||{}).map(([code,id])=>({
+    code,id,label:names.of(code)
+  })).sort((a,b)=>a.label.localeCompare(b.label,lang));
+  for(const entry of [{id:-1,label:'Aléatoire par circuit',code:''},...countries]){
+    if(query && !norm(entry.label+' '+entry.code).includes(query))continue;
+    const value=String(entry.id);
+    list.add(new Option(entry.label,value));
+    const label=document.createElement('label'), flag=document.createElement('span');
+    flag.setAttribute('aria-hidden','true');
+    flag.textContent=entry.code?Array.from(entry.code,c=>String.fromCodePoint(127397+c.charCodeAt(0))).join(''):'🌐';
+    const radio=document.createElement('input');radio.type='radio';radio.name='torCountry';radio.value=value;
+    radio.onchange=()=>{list.value=value;};
+    label.append(flag,document.createTextNode(entry.label),radio);rows.append(label);
   }
-  if(!query)list.add(new Option('Laisser Tor choisir librement','-1'));
+  if(!query)list.value='-1';
+  syncExitChoice();
   $('exitPanel').querySelector('button').disabled=!list.options.length;
 }
+function syncExitChoice(){for(const r of $('countryRows').querySelectorAll('input'))r.checked=r.value===$('exitList').value;}
+$('exitList').onchange=syncExitChoice;
 window.offerExits=(p,manual)=>{
   if(!p){$('exitInfo').textContent='Catalogue des villes indisponible';return;}
   if(!manual && p.matched!==null){Kalan.connect(p.matched);return;}
   exitPlan=p;
   $('exitTarget').textContent='Repère GPS · '+p.target+(p.matched===null?' — aucun relais local répertorié.':'');
   $('catalogDate').textContent='Localisation IP estimée · catalogue du '+p.published.slice(0,10);
-  $('filterExit').value='';filterExits();openPanel('exitPanel','Ville du VPN');
+  $('filterExit').value='';filterExits();openPanel('exitPanel','Emplacement des sorties');
 };
-$('chooseExit').onclick=()=>Kalan.plan(state.lat,state.lon,true);
+$('chooseExit').onclick=()=>state.vpn?showInfo('Sortie Tor',state.exit || 'Vérification de la sortie en cours…'):Kalan.plan(state.lat,state.lon,true);
 $('filterExit').oninput=filterExits;
 $('exitPanel').onsubmit=e=>{e.preventDefault();if($('exitList').selectedIndex<0)return;$('sheet').close();Kalan.connect(Number($('exitList').value));};
 if(window.desktopKalan){
@@ -264,4 +282,17 @@ if(window.desktopKalan){
   const status=document.createElement('p');status.id='pcError';status.setAttribute('role','alert');$('exitInfo').after(status);
   window.showKalanError=msg=>{status.textContent=msg;page('vpn');};
 }
+let lastTraffic=null;
+const amount=(n,units)=>{let i=0;while(n>=1000 && i<units.length-1){n/=1000;i++;}return n.toLocaleString('fr',{maximumFractionDigits:1})+' '+units[i];};
+setInterval(()=>{
+  if(document.hidden || $('vpn').hidden || $('torMeters').hidden){lastTraffic=null;return;}
+  const values=JSON.parse(Kalan.traffic() || 'null');
+  if(!values)return;
+  const now=performance.now();
+  ['up','down'].forEach((key,i)=>{
+    $(key+'Total').textContent=amount(values[i],['o','ko','Mo','Go','To']);
+    $(key+'Rate').textContent=lastTraffic && values[i]>=lastTraffic.values[i]?amount(8000*(values[i]-lastTraffic.values[i])/(now-lastTraffic.time),['bit/s','kbit/s','Mbit/s','Gbit/s']):'—';
+  });
+  lastTraffic={values,time:now};
+},1000);
 Kalan.ready();
