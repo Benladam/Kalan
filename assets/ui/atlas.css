@@ -241,3 +241,32 @@ input,select,textarea {background:var(--paper);border-color:var(--line);border-r
 @keyframes kalan-appear {from {opacity:0;transform:translateY(4px)} to {opacity:1;transform:none}}
 
 .traffic summary {cursor:pointer;font-weight:650;padding-block:12px;min-height:44px;box-sizing:border-box}
+
+/* Warm coral identifies the selected destination on the map and in its inspector. */
+:root {
+  --pin-surface:#ffebe3; --pin-ink:#963618;
+  --action-fill:linear-gradient(112deg,#6944ad,#4c287e);
+  --action-text:#fff; --switch-fill:#ede6f8;
+}
+:root[data-theme=dark] {
+  --pin-surface:#4c302d; --pin-ink:#ffbaa2;
+  --action-fill:linear-gradient(112deg,#e1c4ff,#c5adf0);
+  --action-text:#27113e; --switch-fill:#392b49;
+}
+.pinbody {background:linear-gradient(135deg,#e57547,#b13724);box-shadow:0 2px 6px #35232366}
+.position .coords {background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:8px 10px}
+.position .pinbadge {width:38px;height:38px;border-radius:50%;background:var(--pin-surface);color:var(--pin-ink)}
+.position .linkbtn {background:var(--control);border-color:transparent;border-radius:12px}
+#gps {background:var(--action-fill);color:var(--action-text);box-shadow:0 3px 8px #2b144824}
+#vpn .vpncard {overflow:hidden;background:radial-gradient(ellipse at 90% 30%,#664589 0,transparent 58%),linear-gradient(118deg,#251437,#38214e)}
+#vpn .vpncard::before {
+  content:'';position:absolute;inset:0;pointer-events:none;z-index:-1;
+  background:repeating-radial-gradient(ellipse at 108% -56%,transparent 0 23px,#e6ceff17 24px,transparent 25px 41px);
+}
+#vpn .vpncard .primary {border-radius:24px;box-shadow:0 3px 12px #16082442}
+nav .selected {background:var(--switch-fill);border-radius:18px}
+@media (max-width:719px) and (orientation:portrait) {
+  .position {padding-inline:16px}
+  .position .coords {margin-block:8px 5px}
+  .maptools {border:1px solid var(--line);box-shadow:0 3px 14px #23133230}
+}
