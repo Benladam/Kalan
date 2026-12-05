@@ -232,8 +232,8 @@ function recentLatency(){
 }
 function rememberLatency(info){
   const match=info.match(/Sortie HTTPS observée · (.+?) · HTTPS (\d+) ms$/);
-  if(!match)return;
-  const records=recentLatency().filter(r=>r.city!==match[1]);
+  if(!match || !/ · [A-Z]{2}$/.test(match[1]))return;
+  const records=recentLatency();
   records.push({city:match[1],ms:Number(match[2]),time:Date.now()});
   saveLocal('exitMeasurements',records.slice(-128));
 }
@@ -244,7 +244,7 @@ function updateCities(){
   const cities=exitPlan.choices.filter(c=>c.country===code).sort((a,b)=>a.city.localeCompare(b.city,'fr'));
   const records=recentLatency();
   for(const c of cities){
-    const sample=records.find(r=>r.city===c.label);
+    const sample=records.filter(r=>r.city===c.label).sort((a,b)=>a.ms-b.ms)[0];
     list.add(new Option(c.city+(sample?' · '+sample.ms+' ms':''),String(c.id)));
   }
   list.selectedIndex=0;
