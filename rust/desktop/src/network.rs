@@ -110,6 +110,7 @@ pub fn check(port: u16) -> Result<String, String> {
 }
 fn check_once(port: u16) -> Result<String, String> {
     let proxy = ureq::Proxy::new(format!("http://127.0.0.1:{port}")).map_err(|e| e.to_string())?;
+    let start = std::time::Instant::now();
     let result: serde_json::Value = ureq::AgentBuilder::new()
         .proxy(proxy)
         .timeout(Duration::from_secs(30))
@@ -122,7 +123,9 @@ fn check_once(port: u16) -> Result<String, String> {
     if result["IsTor"] != true {
         return Err("Sortie Tor non confirmée".into());
     }
-    Ok(catalog()?
+    let ms = start.elapsed().as_millis();
+    let place = catalog()?
         .observed(result["IP"].as_str().unwrap_or(""))
-        .unwrap_or_else(|| "Ville inconnue".into()))
+        .unwrap_or_else(|| "Ville inconnue".into());
+    Ok(format!("{place} · HTTPS {ms} ms"))
 }

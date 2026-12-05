@@ -271,43 +271,9 @@ nav .selected {background:var(--switch-fill);border-radius:18px}
   .maptools {border:1px solid var(--line);box-shadow:0 3px 14px #23133230}
 }
 
-#vpn {--tor-panel:#29205a;--tor-line:#574493;color:#fbf6ff;background:#181237}
-#vpn .tor-home {display:flex;flex-direction:column;max-width:760px;margin:auto;padding:0 16px 16px;gap:0;min-height:100%}
-#vpn .vpn-heading {position:relative;justify-content:center;padding:18px 44px;border-bottom:3px solid transparent}
-#vpn .vpn-heading h1 {font-size:clamp(20px,4vw,30px);letter-spacing:-.4px;font-weight:600;text-align:center}
-#vpn .vpn-heading button {position:absolute;right:0;color:#eadfff;border-color:var(--tor-line)}
-#vpn[data-phase=starting] .vpn-heading {border-color:#b078ff}
-#vpn[data-phase=online] .vpn-heading {border-color:#bce77b}
-.tor-stage {position:relative;isolation:isolate;overflow:hidden;flex:1;display:flex;flex-direction:column;
- gap:10px;padding:clamp(20px,5vh,52px) 2px 18px;min-height:min(480px,60vh)}
-.orbits {position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
-.orbits i {position:absolute;width:52%;aspect-ratio:1.75;right:7%;top:10%;border-radius:50%;
- transform:rotate(24deg);border:2px solid #7361ca;box-shadow:0 11px #5745ae;
- background:repeating-radial-gradient(ellipse,#191339 0 12%,#6453b8 13% 14%,#191339 15% 23%)}
-.orbits i:nth-child(2){right:84%;top:45%;transform:rotate(-30deg)}
-.orbits i:last-child{right:-22%;top:73%;width:66%}
-#vpn .vpn-access,#torMeters {background:var(--tor-panel);border-radius:22px;padding:0 16px}
-#vpn .access-row {min-height:72px;color:#c7b7ec}
-#vpn .access-row small {color:white;font-size:15px}
-#vpn .access-row>b {background:#382966;color:#d4a9ff}
-#vpn .access-row+.access-row,#torMeters>div+div {border-top:1px solid var(--tor-line)}
-#vpnScope,#exitInfo {background:#181237ed;color:#dfd3f0;align-self:flex-start;border-radius:10px;padding:4px 8px;margin:0;font-size:13px}
-#vpn[data-phase=starting] .vpn-access,#vpn:not(.desktop #vpn) #vpnScope {display:none}
-.tor-actions {margin-top:auto;display:flex;justify-content:center;align-items:center;gap:10px;padding-top:24px}
-#vpn #connect,#vpn #chooseExit {min-height:54px;width:auto;background:#cc9aff;color:#27103e;border-radius:18px;padding:0 22px}
-#vpn #chooseExit {background:#a1c9ff;color:#182b45;font-size:26px;padding:0 18px}
-#vpn[data-phase=online] #connect {background:#ff999b;color:#54191d}
-#vpn .traffic {background:var(--tor-panel);border-color:var(--tor-line);color:#f7f1ff}
-#torMeters>div {display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px 0}
-#torMeters strong {display:block;font-size:20px}#torMeters output {background:#a1c9ff;color:#162e50;padding:8px 12px;border-radius:20px}
-#torMeters>div+div output {background:#c6eb95;color:#263716}
-#countryRows {max-height:40vh;overflow:auto}
-#countryRows label {display:flex;flex-direction:row;align-items:center;gap:12px;min-height:48px;margin:0;border-bottom:1px solid var(--line);cursor:pointer}
-#countryRows input {margin-left:auto;width:20px;height:20px;accent-color:var(--purple)}
-
-#sheet:has(#exitPanel:not([hidden])) {background:#19143e;color:#f8f6ff;--line:#44366c;--muted:#d0c4e3;--ink:#f8f6ff;--surface:#29214d;--control:#322951}
-#countryRows label {padding-inline:6px;color:#f8f6ff;font-size:16px;font-weight:500}
-@media (max-width:719px) {
-  #sheet:has(#exitPanel:not([hidden])) {margin:0;width:100%;height:100%;max-width:none;max-height:none;border:0;border-radius:0;padding:20px}
-  #countryRows {max-height:46vh}
-}
+#torMeters {grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}
+#torMeters>div {flex:1;min-width:120px;padding:14px 18px;border:1px solid var(--line);border-radius:20px;background:var(--surface)}
+#torMeters strong {display:block;font-size:20px}#torMeters output {color:var(--purple);font-variant-numeric:tabular-nums}
+#cityControl select {width:100%;height:auto;border-radius:16px;padding:4px;overflow-y:auto;scrollbar-width:thin}
+#cityControl option {padding:8px 12px;border-radius:10px}
+#bestExit {font-variant-numeric:tabular-nums;color:var(--muted)}

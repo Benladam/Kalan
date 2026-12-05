@@ -171,15 +171,17 @@ public final class TorTunnel extends VpnService {
     private String checkExit(int port) throws Exception {
         HttpURLConnection c = null;
         try {
+            long start = android.os.SystemClock.elapsedRealtime();
             c = (HttpURLConnection)new URL("https://check.torproject.org/api/ip").openConnection(
                 new Proxy(Proxy.Type.HTTP, new InetSocketAddress("127.0.0.1", port)));
             c.setUseCaches(false); c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(18000); c.setReadTimeout(20000);
             try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8))) {
                 org.json.JSONObject json = new org.json.JSONObject(r.readLine());
+                long ms = android.os.SystemClock.elapsedRealtime() - start;
                 String city = Core.observed(json.getString("IP"));
                 if (!json.getBoolean("IsTor")) throw new IOException("Sortie Tor non confirmée");
-                return city.isEmpty() ? "Sortie Tor observée · ville inconnue" : "Sortie HTTPS observée · " + city;
+                return (city.isEmpty() ? "Sortie Tor observée · ville inconnue" : "Sortie HTTPS observée · " + city) + " · HTTPS " + ms + " ms";
             }
         } finally { if (c != null) c.disconnect(); }
     }

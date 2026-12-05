@@ -51,6 +51,8 @@ struct Raw {
 pub struct Catalog(Raw);
 #[derive(Serialize)]
 pub struct Choice {
+    pub country: String,
+    pub city: String,
     pub id: usize,
     pub label: String,
     pub km: u32,
@@ -154,6 +156,8 @@ impl Catalog {
                 countries.insert(g.0.clone(), id);
             }
             choices.push(Choice {
+                country: g.0.clone(),
+                city: g.1.clone(),
                 id,
                 label: format!("{} Â· {}", g.1, g.0),
                 km: km.round() as u32,

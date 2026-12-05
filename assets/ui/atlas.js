@@ -143,8 +143,8 @@ window.updateKalan=function(s){
   $('quickVpn').classList.toggle('on',s.route>0);
   $('quickVpn').querySelector('span').textContent=s.route>0?'Tor connecté':s.vpn?'VPN actif':'Tor déconnecté';
   $('vpnStatus').textContent=s.network;
-  $('vpn').dataset.phase=s.route>0?'online':s.vpn?'starting':'idle';
-  if(!s.vpn && (!s.network || s.network==='Déconnecté')) $('vpnStatus').textContent='VPN Tor';
+  document.querySelector('.vpncard').classList.toggle('online',s.route>0);
+  if(s.route>0 && s.exit && s.exit!==old?.exit) rememberLatency(s.exit);
   $('torMeters').hidden=!(s.route>0 && !window.desktopKalan);
   if($('torMeters').hidden) lastTraffic=null;
   $('exitInfo').textContent=s.exit || 'La connexion cherche une sortie dans la ville du repère.';
@@ -226,46 +226,46 @@ const releaseStick=window.desktopKalan?()=>{}:mountJoystick();
 window.releaseStick=releaseStick;
 window.kalanBack=()=>{if($('sheet').open){$('sheet').close();return true;}if(currentPage!=='atlas'){page('atlas');return true;}return false;};
 let exitPlan;
-function filterExits(){
-  const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-  const query=norm($('filterExit').value.trim()), list=$('exitList');
-  list.replaceChildren();
-  for(const c of exitPlan.choices.filter(c=>norm(c.label).includes(query))){
-    list.add(new Option(c.label+' · '+c.km+' km · '+c.count+' relais',String(c.id)));
-  }
-  const lang=document.documentElement.lang || 'fr';
-  const names=new Intl.DisplayNames([lang],{type:'region'});
-  const rows=$('countryRows');rows.replaceChildren();
-  const countries=Object.entries(exitPlan.countries||{}).map(([code,id])=>({
-    code,id,label:names.of(code)
-  })).sort((a,b)=>a.label.localeCompare(b.label,lang));
-  for(const entry of [{id:-1,label:'Aléatoire par circuit',code:''},...countries]){
-    if(query && !norm(entry.label+' '+entry.code).includes(query))continue;
-    const value=String(entry.id);
-    list.add(new Option(entry.label,value));
-    const label=document.createElement('label'), flag=document.createElement('span');
-    flag.setAttribute('aria-hidden','true');
-    flag.textContent=entry.code?Array.from(entry.code,c=>String.fromCodePoint(127397+c.charCodeAt(0))).join(''):'🌐';
-    const radio=document.createElement('input');radio.type='radio';radio.name='torCountry';radio.value=value;
-    radio.onchange=()=>{list.value=value;};
-    label.append(flag,document.createTextNode(entry.label),radio);rows.append(label);
-  }
-  if(!query)list.value='-1';
-  syncExitChoice();
-  $('exitPanel').querySelector('button').disabled=!list.options.length;
+function recentLatency(){
+  const records=readLocal('exitMeasurements',[]);
+  return Array.isArray(records)?records.filter(r=>r && Number.isFinite(r.ms) && r.time>Date.now()-86400000):[];
 }
-function syncExitChoice(){for(const r of $('countryRows').querySelectorAll('input'))r.checked=r.value===$('exitList').value;}
-$('exitList').onchange=syncExitChoice;
+function rememberLatency(info){
+  const match=info.match(/Sortie HTTPS observée · (.+?) · HTTPS (\d+) ms$/);
+  if(!match)return;
+  const records=recentLatency().filter(r=>r.city!==match[1]);
+  records.push({city:match[1],ms:Number(match[2]),time:Date.now()});
+  saveLocal('exitMeasurements',records.slice(-128));
+}
+function updateCities(){
+  const code=$('exitCountry').value,list=$('exitList');
+  $('cityControl').hidden=!code;
+  list.replaceChildren(new Option(code?'Toutes les villes du pays':'Aléatoire par circuit',String(code?exitPlan.countries[code]:-1)));
+  const cities=exitPlan.choices.filter(c=>c.country===code).sort((a,b)=>a.city.localeCompare(b.city,'fr'));
+  const records=recentLatency();
+  for(const c of cities){
+    const sample=records.find(r=>r.city===c.label);
+    list.add(new Option(c.city+(sample?' · '+sample.ms+' ms':''),String(c.id)));
+  }
+  list.selectedIndex=0;
+  const best=records.filter(r=>!code || cities.some(c=>c.label===r.city)).sort((a,b)=>a.ms-b.ms)[0];
+  $('bestExit').textContent=best?'Meilleure latence HTTPS mesurée sur 24 h · '+best.city+' · '+best.ms+' ms':'Latence HTTPS disponible après une connexion vérifiée.';
+}
+$('exitCountry').onchange=updateCities;
 window.offerExits=(p,manual)=>{
   if(!p){$('exitInfo').textContent='Catalogue des villes indisponible';return;}
   if(!manual && p.matched!==null){Kalan.connect(p.matched);return;}
   exitPlan=p;
   $('exitTarget').textContent='Repère GPS · '+p.target+(p.matched===null?' — aucun relais local répertorié.':'');
   $('catalogDate').textContent='Localisation IP estimée · catalogue du '+p.published.slice(0,10);
-  $('filterExit').value='';filterExits();openPanel('exitPanel','Emplacement des sorties');
+  const countries=$('exitCountry'),names=new Intl.DisplayNames(['fr'],{type:'region'});
+  countries.replaceChildren(new Option('Aléatoire par circuit',''));
+  for(const code of Object.keys(p.countries).sort((a,b)=>names.of(a).localeCompare(names.of(b),'fr')))
+    countries.add(new Option(names.of(code),code));
+  updateCities();openPanel('exitPanel','Emplacement des sorties');
 };
 $('chooseExit').onclick=()=>state.vpn?showInfo('Sortie Tor',state.exit || 'Vérification de la sortie en cours…'):Kalan.plan(state.lat,state.lon,true);
-$('filterExit').oninput=filterExits;
+
 $('exitPanel').onsubmit=e=>{e.preventDefault();if($('exitList').selectedIndex<0)return;$('sheet').close();Kalan.connect(Number($('exitList').value));};
 if(window.desktopKalan){
   document.body.classList.add('desktop');
