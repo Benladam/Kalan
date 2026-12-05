@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+  <string name="gps_setup">Configurer la position fictive</string>
+  <string name="open_settings">Ouvrir les réglages</string>
+  <string name="enable_dev">Ouvre Informations sur le logiciel si cette rubrique apparaît. Appuie sept fois sur Numéro de version, confirme, puis reviens dans Kalan.</string>
+  <string name="choose_mock">Dans les options de développement, ouvre Application de position fictive, choisis Kalan, puis reviens sur la carte.</string>
+  <string name="gps_ready">Kalan est prêt. Lance la simulation depuis la carte.</string>
+</resources>

@@ -43,6 +43,7 @@ public final class Dashboard extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        if (state != null) setupStep = state.getInt("setupStep");
         AtlasPoint.load(this);
         if (state != null) pendingGuest = state.getString("pendingGuest");
         observed = new ObservedPosition(this, this::render);
@@ -144,6 +145,12 @@ public final class Dashboard extends Activity {
             java.util.ArrayList<String> words=data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
             if(words!=null && !words.isEmpty() && web!=null)web.evaluateJavascript("window.dictatedPlace("+JSONObject.quote(words.get(0))+")",null);
         }
+        if (request == 72) {
+            boolean next = setupStep == 1 && developerEnabled();
+            endGuide();
+            if (gpsReady()) message(getString(R.string.gps_ready));
+            else if (next) guideGps();
+        }
         if (request == 10 && result == RESULT_OK) startTunnel();
     }
     @Override public void onRequestPermissionsResult(int request, String[] names, int[] results) {
@@ -153,6 +160,42 @@ public final class Dashboard extends Activity {
             render();
             if (!observed.permitted()) message("Pour afficher le point bleu, autorise la localisation dans les réglages de Kalan.");
         }
+    }
+    private int setupStep;
+    private static final int GUIDE_ID = 718;
+    private boolean developerEnabled() {
+        return Settings.Global.getInt(getContentResolver(), Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) != 0;
+    }
+    private boolean gpsReady() {
+        return developerEnabled() && getSystemService(android.app.AppOpsManager.class).unsafeCheckOpNoThrow(
+            android.app.AppOpsManager.OPSTR_MOCK_LOCATION, android.os.Process.myUid(), getPackageName())
+            == android.app.AppOpsManager.MODE_ALLOWED;
+    }
+    private void guideGps() {
+        if (gpsReady()) { message(getString(R.string.gps_ready)); return; }
+        setupStep = developerEnabled() ? 2 : 1;
+        String tip = getString(setupStep == 1 ? R.string.enable_dev : R.string.choose_mock);
+        Intent settings = new Intent(setupStep == 1 ? Settings.ACTION_DEVICE_INFO_SETTINGS :
+            Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS);
+        android.app.NotificationManager manager = getSystemService(android.app.NotificationManager.class);
+        manager.createNotificationChannel(new android.app.NotificationChannel("gps_setup", getString(R.string.gps_setup),
+            android.app.NotificationManager.IMPORTANCE_DEFAULT));
+        android.app.PendingIntent open = android.app.PendingIntent.getActivity(this, setupStep, settings,
+            android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+        if (manager.areNotificationsEnabled()) manager.notify(GUIDE_ID, new android.app.Notification.Builder(this,"gps_setup")
+            .setSmallIcon(android.R.drawable.ic_menu_mylocation).setContentTitle(getString(R.string.gps_setup))
+            .setContentText(tip).setStyle(new android.app.Notification.BigTextStyle().bigText(tip))
+            .setContentIntent(open).setAutoCancel(true).build());
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.gps_setup).setMessage(tip)
+            .setPositiveButton(R.string.open_settings, (dialog, which) -> {
+                try { startActivityForResult(settings, 72); }
+                catch (ActivityNotFoundException ex) { startActivityForResult(new Intent(Settings.ACTION_SETTINGS), 72); }
+            }).setNegativeButton(android.R.string.cancel, (dialog, which) -> endGuide())
+            .setOnCancelListener(dialog -> endGuide()).show();
+    }
+    private void endGuide() {
+        setupStep = 0;
+        getSystemService(android.app.NotificationManager.class).cancel(GUIDE_ID);
     }
     private void startTunnel() { startForegroundService(new Intent(this, TorTunnel.class).putExtra("exit", selectedExit)); }
 
@@ -167,6 +210,7 @@ public final class Dashboard extends Activity {
         @JavascriptInterface public void route(String json){runOnUiThread(()->{
             if(!visible)return;
             if("[]".equals(json)){MockPosition.cancelRoute();render();return;}
+            if (!gpsReady()) { guideGps(); return; }
             startForegroundService(new Intent(Dashboard.this,MockPosition.class).putExtra("route",json));
         });}
         @JavascriptInterface public void providers(String mode){runOnUiThread(()->{
@@ -320,7 +364,8 @@ public final class Dashboard extends Activity {
                 case "vpn": toggleVpn(); break;
                 case "gps":
                     if (Session.gps) stopService(new Intent(Dashboard.this, MockPosition.class));
-                    else startForegroundService(new Intent(Dashboard.this, MockPosition.class));
+                    else if (gpsReady()) startForegroundService(new Intent(Dashboard.this, MockPosition.class));
+                    else guideGps();
                     break;
                 case "bridgeDirectory": open("https://bridges.torproject.org/", null); break;
                 case "voice":
@@ -344,8 +389,7 @@ public final class Dashboard extends Activity {
                         android.Manifest.permission.ACCESS_COARSE_LOCATION}, 17);
                     break;
                 case "developer":
-                    try { startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)); }
-                    catch (ActivityNotFoundException e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
+                    guideGps();
                     break;
                 case "wifiSettings":
                     try { startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS)); }
@@ -413,7 +457,7 @@ public final class Dashboard extends Activity {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(changes, f, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(changes, f);
     }
-    @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); out.putString("pendingGuest", pendingGuest); out.putString("tab", tab); out.putInt("exit", selectedExit); }
+    @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); out.putInt("setupStep", setupStep); out.putString("pendingGuest", pendingGuest); out.putString("tab", tab); out.putInt("exit", selectedExit); }
     @Override public void onBackPressed() {
         web.evaluateJavascript("window.kalanBack()", value -> { if (!"true".equals(value)) super.onBackPressed(); });
     }
