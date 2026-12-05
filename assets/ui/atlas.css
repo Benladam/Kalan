@@ -277,3 +277,13 @@ nav .selected {background:var(--switch-fill);border-radius:18px}
 #cityControl select {width:100%;height:auto;border-radius:16px;padding:4px;overflow-y:auto;scrollbar-width:thin}
 #cityControl option {padding:8px 12px;border-radius:10px}
 #bestExit {font-variant-numeric:tabular-nums;color:var(--muted)}
+
+#cityWheel {display:none}
+@media (pointer:coarse) {
+  #cityControl {position:relative}
+  #cityControl select:not(:focus-visible) {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+  #cityWheel {display:block;box-sizing:border-box;height:134px;overflow-y:auto;scroll-snap-type:y mandatory;
+    padding:44px 0;border:1px solid var(--line);border-radius:16px;text-align:center;overscroll-behavior:contain;
+    background:linear-gradient(to bottom,var(--surface) 0 33.3%,var(--accent-bg) 33.3% 66.7%,var(--surface) 66.7%)}
+  #cityWheel>div {height:44px;line-height:44px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;scroll-snap-align:center}
+}

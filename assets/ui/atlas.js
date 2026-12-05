@@ -248,9 +248,24 @@ function updateCities(){
     list.add(new Option(c.city+(sample?' · '+sample.ms+' ms':''),String(c.id)));
   }
   list.selectedIndex=0;
+  const wheel=$('cityWheel');
+  wheel.replaceChildren(...Array.from(list.options,opt=>{
+    const row=document.createElement('div');row.textContent=opt.text;return row;
+  }));
+  wheel.scrollTop=0;
   const best=records.filter(r=>!code || cities.some(c=>c.label===r.city)).sort((a,b)=>a.ms-b.ms)[0];
   $('bestExit').textContent=best?'Meilleure latence HTTPS mesurée sur 24 h · '+best.city+' · '+best.ms+' ms':'Latence HTTPS disponible après une connexion vérifiée.';
 }
+const wheel=$('cityWheel'),cityList=$('exitList');
+function wheelRowHeight(){return wheel.firstElementChild?.offsetHeight || 44;}
+wheel.onscroll=()=>{
+  if(wheel.offsetHeight)cityList.selectedIndex=Math.min(cityList.length-1,Math.round(wheel.scrollTop/wheelRowHeight()));
+};
+wheel.onclick=e=>{
+  const index=Array.from(wheel.children).indexOf(e.target);
+  if(index>=0){cityList.selectedIndex=index;wheel.scrollTop=index*wheelRowHeight();}
+};
+cityList.onchange=()=>{wheel.scrollTop=cityList.selectedIndex*wheelRowHeight();};
 $('exitCountry').onchange=updateCities;
 window.offerExits=(p,manual)=>{
   if(!p){$('exitInfo').textContent='Catalogue des villes indisponible';return;}
