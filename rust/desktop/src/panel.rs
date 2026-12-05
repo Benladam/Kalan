@@ -46,6 +46,7 @@ fn file(path: &str) -> Option<Page> {
         "/ui/liberty.json" => asset!("application/json", "liberty.json"),
         "/ui/symbols.json" => asset!("application/json", "symbols.json"),
         "/ui/symbols@2x.json" => asset!("application/json", "symbols@2x.json"),
+        "/ui/country-flags.png" => asset!("image/png", "country-flags.png"),
         "/ui/symbols.png" => asset!("image/png", "symbols.png"),
         "/ui/symbols@2x.png" => asset!("image/png", "symbols@2x.png"),
         "/ui/index.html" => asset!("text/html; charset=utf-8", "index.html"),

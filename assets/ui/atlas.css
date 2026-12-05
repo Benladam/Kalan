@@ -287,3 +287,66 @@ nav .selected {background:var(--switch-fill);border-radius:18px}
     background:linear-gradient(to bottom,var(--surface) 0 33.3%,var(--accent-bg) 33.3% 66.7%,var(--surface) 66.7%)}
   #cityWheel>div {height:44px;line-height:44px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;scroll-snap-align:center}
 }
+
+/* Flag rows correspond to the sorted ISO codes in country-flags.png. */
+.exit-flag[data-code="AE"] {background-position:0 0px}
+.exit-flag[data-code="AT"] {background-position:0 -21px}
+.exit-flag[data-code="AU"] {background-position:0 -42px}
+.exit-flag[data-code="BA"] {background-position:0 -63px}
+.exit-flag[data-code="BE"] {background-position:0 -84px}
+.exit-flag[data-code="BG"] {background-position:0 -105px}
+.exit-flag[data-code="CA"] {background-position:0 -126px}
+.exit-flag[data-code="CH"] {background-position:0 -147px}
+.exit-flag[data-code="CL"] {background-position:0 -168px}
+.exit-flag[data-code="CR"] {background-position:0 -189px}
+.exit-flag[data-code="CZ"] {background-position:0 -210px}
+.exit-flag[data-code="DE"] {background-position:0 -231px}
+.exit-flag[data-code="DK"] {background-position:0 -252px}
+.exit-flag[data-code="EE"] {background-position:0 -273px}
+.exit-flag[data-code="ES"] {background-position:0 -294px}
+.exit-flag[data-code="FI"] {background-position:0 -315px}
+.exit-flag[data-code="FR"] {background-position:0 -336px}
+.exit-flag[data-code="GB"] {background-position:0 -357px}
+.exit-flag[data-code="HK"] {background-position:0 -378px}
+.exit-flag[data-code="HR"] {background-position:0 -399px}
+.exit-flag[data-code="HU"] {background-position:0 -420px}
+.exit-flag[data-code="ID"] {background-position:0 -441px}
+.exit-flag[data-code="IE"] {background-position:0 -462px}
+.exit-flag[data-code="IL"] {background-position:0 -483px}
+.exit-flag[data-code="IS"] {background-position:0 -504px}
+.exit-flag[data-code="IT"] {background-position:0 -525px}
+.exit-flag[data-code="JP"] {background-position:0 -546px}
+.exit-flag[data-code="KR"] {background-position:0 -567px}
+.exit-flag[data-code="KZ"] {background-position:0 -588px}
+.exit-flag[data-code="LT"] {background-position:0 -609px}
+.exit-flag[data-code="LU"] {background-position:0 -630px}
+.exit-flag[data-code="MD"] {background-position:0 -651px}
+.exit-flag[data-code="MX"] {background-position:0 -672px}
+.exit-flag[data-code="MY"] {background-position:0 -693px}
+.exit-flag[data-code="NL"] {background-position:0 -714px}
+.exit-flag[data-code="NO"] {background-position:0 -735px}
+.exit-flag[data-code="NZ"] {background-position:0 -756px}
+.exit-flag[data-code="PE"] {background-position:0 -777px}
+.exit-flag[data-code="PL"] {background-position:0 -798px}
+.exit-flag[data-code="RO"] {background-position:0 -819px}
+.exit-flag[data-code="RS"] {background-position:0 -840px}
+.exit-flag[data-code="SC"] {background-position:0 -861px}
+.exit-flag[data-code="SE"] {background-position:0 -882px}
+.exit-flag[data-code="SG"] {background-position:0 -903px}
+.exit-flag[data-code="SK"] {background-position:0 -924px}
+.exit-flag[data-code="TR"] {background-position:0 -945px}
+.exit-flag[data-code="TW"] {background-position:0 -966px}
+.exit-flag[data-code="UA"] {background-position:0 -987px}
+.exit-flag[data-code="US"] {background-position:0 -1008px}
+.exit-flag[data-code="VN"] {background-position:0 -1029px}
+.exit-flag[data-code="ZA"] {background-position:0 -1050px}
+
+#exitCountry {border:0;margin:16px 0;padding:0;min-width:0}
+#exitCountry legend {font-weight:650;margin-bottom:8px}
+#exitCountries {max-height:clamp(145px,36vh,340px);overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:16px}
+#exitCountries label {display:flex;flex-direction:row;align-items:center;gap:12px;padding:8px 14px;min-height:48px;margin:0;font-size:16px;font-weight:500;cursor:pointer}
+#exitCountries label+label {border-top:1px solid var(--line)}
+#exitCountries label:has(:checked) {background:var(--accent-bg)}
+#exitCountries input {margin:0 0 0 auto;width:20px;height:20px;accent-color:var(--purple)}
+.exit-flag {display:inline-grid;place-items:center;width:28px;height:21px;border-radius:4px;flex:none}
+.exit-flag[data-code] {background-image:url(country-flags.png);background-size:28px auto;background-repeat:no-repeat;box-shadow:0 0 0 1px #8883}

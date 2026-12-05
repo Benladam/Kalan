@@ -14,7 +14,7 @@ final class AtlasClient extends WebViewClient {
     private final Context context;
     private static final Pattern TILE = Pattern.compile("/tiles/(plan-fr|aerial)/([0-9]{1,2})/([0-9]{1,6})/([0-9]{1,6})");
     private static final Pattern VECTOR = Pattern.compile("/tiles/vector/([a-zA-Z0-9_-]{1,64})/([0-9]{1,2})/([0-9]{1,6})/([0-9]{1,6})");
-    private static final Pattern ASSET = Pattern.compile("/ui/(index\\.html|atlas\\.(js|css)|(features|basemap|leaflet-maplibre)\\.js|(leaflet|maplibre)\\.(js|css)|liberty\\.json|symbols(@2x)?\\.(png|json))");
+    private static final Pattern ASSET = Pattern.compile("/ui/(country-flags\\.png|index\\.html|atlas\\.(js|css)|(features|basemap|leaflet-maplibre)\\.js|(leaflet|maplibre)\\.(js|css)|liberty\\.json|symbols(@2x)?\\.(png|json))");
 
     AtlasClient(Context context) {
         this.context = context;

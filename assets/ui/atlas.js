@@ -238,7 +238,7 @@ function rememberLatency(info){
   saveLocal('exitMeasurements',records.slice(-128));
 }
 function updateCities(){
-  const code=$('exitCountry').value,list=$('exitList');
+  const code=$('exitCountries').querySelector('input:checked').value,list=$('exitList');
   $('cityControl').hidden=!code;
   list.replaceChildren(new Option(code?'Toutes les villes du pays':'Aléatoire par circuit',String(code?exitPlan.countries[code]:-1)));
   const cities=exitPlan.choices.filter(c=>c.country===code).sort((a,b)=>a.city.localeCompare(b.city,'fr'));
@@ -273,10 +273,20 @@ window.offerExits=(p,manual)=>{
   exitPlan=p;
   $('exitTarget').textContent='Repère GPS · '+p.target+(p.matched===null?' — aucun relais local répertorié.':'');
   $('catalogDate').textContent='Localisation IP estimée · catalogue du '+p.published.slice(0,10);
-  const countries=$('exitCountry'),names=new Intl.DisplayNames(['fr'],{type:'region'});
-  countries.replaceChildren(new Option('Aléatoire par circuit',''));
-  for(const code of Object.keys(p.countries).sort((a,b)=>names.of(a).localeCompare(names.of(b),'fr')))
-    countries.add(new Option(names.of(code),code));
+  const countries=$('exitCountries'),names=new Intl.DisplayNames(['fr'],{type:'region'});
+  const codes=Object.keys(p.countries).sort((a,b)=>names.of(a).localeCompare(names.of(b),'fr'));
+  countries.replaceChildren();
+  for(const code of ['',...codes]){
+    const row=document.createElement('label'),flag=document.createElement('span');
+    flag.setAttribute('aria-hidden','true');
+    flag.className='exit-flag';
+    if(code){flag.dataset.code=code;}else{flag.textContent='🌐';}
+    const radio=document.createElement('input');
+    radio.type='radio';radio.name='exitCountry';radio.value=code;radio.checked=!code;
+    row.append(flag,document.createTextNode(code?names.of(code):'Aléatoire par circuit'),radio);
+    countries.append(row);
+  }
+  countries.scrollTop=0;
   updateCities();openPanel('exitPanel','Emplacement des sorties');
 };
 $('chooseExit').onclick=()=>state.vpn?showInfo('Sortie Tor',state.exit || 'Vérification de la sortie en cours…'):Kalan.plan(state.lat,state.lon,true);
