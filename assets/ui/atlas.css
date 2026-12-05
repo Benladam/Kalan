@@ -304,3 +304,10 @@ nav .selected {background:var(--switch-fill);border-radius:18px}
 #countryRows {max-height:40vh;overflow:auto}
 #countryRows label {display:flex;flex-direction:row;align-items:center;gap:12px;min-height:48px;margin:0;border-bottom:1px solid var(--line);cursor:pointer}
 #countryRows input {margin-left:auto;width:20px;height:20px;accent-color:var(--purple)}
+
+#sheet:has(#exitPanel:not([hidden])) {background:#19143e;color:#f8f6ff;--line:#44366c;--muted:#d0c4e3;--ink:#f8f6ff;--surface:#29214d;--control:#322951}
+#countryRows label {padding-inline:6px;color:#f8f6ff;font-size:16px;font-weight:500}
+@media (max-width:719px) {
+  #sheet:has(#exitPanel:not([hidden])) {margin:0;width:100%;height:100%;max-width:none;max-height:none;border:0;border-radius:0;padding:20px}
+  #countryRows {max-height:46vh}
+}
