@@ -46,7 +46,7 @@ def check(browser, desktop, screenshots):
     expect(page.locator("#gps")).to_be_visible()
     expect(page.locator("#stick")).to_have_count(0 if desktop else 1)
     expect(page.locator("#stick")).to_be_hidden()
-    page.locator("#manual").click()
+    page.locator("#manual" if desktop else "#coords").click()
     page.locator("#lat").fill("35.6762")
     page.locator("#lon").fill("139.6503")
     page.locator("#manualPanel button").click()
@@ -90,7 +90,7 @@ def check(browser, desktop, screenshots):
             expect(page.locator("#"+tab)).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert page.locator("nav").bounding_box()["y"] >= 0
-            if screenshots and tab in ("vpn","device"):
+            if screenshots:
                 screenshots.mkdir(parents=True, exist_ok=True)
                 device = "pc" if desktop else "mobile"
                 page.screenshot(path=screenshots / f"{device}-{theme}-{tab}.png")

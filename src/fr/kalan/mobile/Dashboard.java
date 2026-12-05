@@ -155,6 +155,7 @@ public final class Dashboard extends Activity {
     }
     @Override public void onRequestPermissionsResult(int request, String[] names, int[] results) {
         super.onRequestPermissionsResult(request, names, results);
+        if (request == 73 && !isFinishing()) showGpsStep();
         if (request == 17 && visible) {
             observed.start();
             render();
@@ -172,6 +173,16 @@ public final class Dashboard extends Activity {
             == android.app.AppOpsManager.MODE_ALLOWED;
     }
     private void guideGps() {
+        if (!gpsReady() && Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+            !VpnOptions.prefs(this).getBoolean("guideAskedNotifications", false)) {
+            VpnOptions.prefs(this).edit().putBoolean("guideAskedNotifications", true).apply();
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 73);
+            return;
+        }
+        showGpsStep();
+    }
+    private void showGpsStep() {
         if (gpsReady()) { message(getString(R.string.gps_ready)); return; }
         setupStep = developerEnabled() ? 2 : 1;
         String tip = getString(setupStep == 1 ? R.string.enable_dev : R.string.choose_mock);
